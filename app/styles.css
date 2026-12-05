@@ -158,6 +158,16 @@ h2 {
   background: var(--tint);
   color: #2e42ba;
 }
+.tab-status {
+  display: grid;
+  place-items: center;
+  width: 0.45rem;
+  height: 0.45rem;
+}
+.tab-status:not(:empty) {
+  background: currentColor;
+  border-radius: 50%;
+}
 .metrics {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
