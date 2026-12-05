@@ -5,8 +5,8 @@ Private admin workspace for the **Speech to Speech Agent** and **STT-TTS Agent**
 ## Run and deploy
 
 1. Create or select a Supabase project. In the Supabase SQL editor, run every migration under `supabase/migrations` in filename order.
-2. Create an email/password admin in Supabase Auth, disable self-signups if the project is dedicated to this app, and list the approved email addresses in `ADMIN_EMAILS` as a comma-separated list.
-3. Copy `.env.example` to `.env.local` and populate the Supabase URL, publishable key, server-only service role key and two distinct random ingest keys. A key can be generated with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
+2. Create a confirmed email/password admin in Supabase Auth. Set the account's email as `DASHBOARD_ADMIN_EMAIL` in the dashboard's server environment. The dashboard sign-in screen only asks for the password. Disable self-signups if the Supabase project is dedicated to this app.
+3. Copy `.env.example` to `.env.local` and populate the Supabase URL, publishable key, server-only service role or secret key and two distinct random ingest keys. A key can be generated with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
 4. Run `npm ci`, then `npm run dev`. For production, deploy the Next.js app with the same environment variables and use its HTTPS origin in the agent configuration.
 5. In [Manifest_Agent](https://github.com/janvisethi04/Manifest_Agent), configure `MANIFEST_DASHBOARD_URL` and set `MANIFEST_DASHBOARD_KEY` to the **Speech to Speech** ingest key. In [Manifest_2027](https://github.com/Janvi1804/Manifest_2027), use the same origin and the **STT-TTS** ingest key. Redeploy the two agents with their dashboard integrations.
 6. Configure an existing `MIRO_ACCESS_TOKEN` on each agent, with board read/write access on a team that permits public viewer links. Run a new session in each agent, check that the questionnaire and transcript appear in the correct tab, and open each public board from a signed-out browser.

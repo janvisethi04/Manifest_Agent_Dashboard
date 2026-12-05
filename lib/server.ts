@@ -36,13 +36,11 @@ export async function authClient() {
   );
 }
 
-export function allowedAdmin(email?: string) {
-  return Boolean(
-    email &&
-    process.env.ADMIN_EMAILS?.split(",").some(
-      (item) => item.trim().toLowerCase() === email.toLowerCase(),
-    ),
-  );
+export function dashboardAdminEmail() {
+  const email =
+    process.env.DASHBOARD_ADMIN_EMAIL ||
+    process.env.ADMIN_EMAILS?.split(",").find((item) => item.trim());
+  return email?.trim().toLowerCase();
 }
 
 export async function currentAdmin() {
@@ -52,5 +50,6 @@ export async function currentAdmin() {
   )
     return null;
   const { data } = await (await authClient()).auth.getUser();
-  return allowedAdmin(data.user?.email) ? data.user : null;
+  const email = dashboardAdminEmail();
+  return email && data.user?.email?.toLowerCase() === email ? data.user : null;
 }

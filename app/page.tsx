@@ -12,7 +12,12 @@ import {
 } from "lucide-react";
 import { z } from "zod";
 import { login, logout } from "./actions";
-import { currentAdmin, database, type Agent } from "../lib/server";
+import {
+  currentAdmin,
+  dashboardAdminEmail,
+  database,
+  type Agent,
+} from "../lib/server";
 
 export const dynamic = "force-dynamic";
 type Query = Record<string, string | string[] | undefined>;
@@ -72,7 +77,8 @@ export default async function Page({
   if (!admin) {
     const configured = Boolean(
       process.env.NEXT_PUBLIC_SUPABASE_URL &&
-      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY &&
+      dashboardAdminEmail(),
     );
     return (
       <main className="login">
@@ -81,15 +87,6 @@ export default async function Page({
         <p>Access user sessions and vision boards.</p>
         {configured ? (
           <form action={login}>
-            <label>
-              Email
-              <input
-                name="email"
-                type="email"
-                autoComplete="username"
-                required
-              />
-            </label>
             <label>
               Password
               <input
@@ -101,7 +98,7 @@ export default async function Page({
             </label>
             {query.error && (
               <p className="error" role="alert">
-                Sign-in failed. Check your admin credentials.
+                Sign-in failed. Check your password and try again.
               </p>
             )}
             <button className="primary">Sign in</button>
