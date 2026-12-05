@@ -1,0 +1,119 @@
+import { timingSafeEqual } from "node:crypto";
+import { z } from "zod";
+import { database } from "../../../lib/server";
+
+const sessionId = z.uuid();
+const email = z.email().max(254);
+const text = z.string().trim().min(1).max(20000);
+const miroUrl = z.url().refine((value) => {
+  try {
+    const url = new URL(value);
+    return (
+      url.origin === "https://miro.com" &&
+      url.pathname.startsWith("/app/board/") &&
+      !url.username &&
+      !url.password
+    );
+  } catch {
+    return false;
+  }
+});
+const eventSchema = z
+  .discriminatedUnion("type", [
+    z.object({
+      type: z.literal("start"),
+      sessionId,
+      email,
+      answers: z.record(z.string().max(200), z.json()),
+    }),
+    z.object({
+      type: z.literal("messages"),
+      sessionId,
+      email: email.optional(),
+      messages: z
+        .array(
+          z.object({
+            id: z.string().min(1).max(100),
+            speaker: z.enum(["user", "agent"]),
+            text,
+          }),
+        )
+        .min(1)
+        .max(100),
+    }),
+    z.object({
+      type: z.literal("status"),
+      sessionId,
+      email: email.optional(),
+      status: z.enum(["active", "interrupted", "completed"]),
+    }),
+    z.object({
+      type: z.literal("board"),
+      sessionId,
+      email: email.optional(),
+      boardId: z.string().max(200).optional(),
+      url: miroUrl.optional(),
+      status: z.enum(["public", "blocked", "failed"]),
+    }),
+  ])
+  .refine(
+    (event) =>
+      event.type !== "board" ||
+      event.status !== "public" ||
+      Boolean(event.boardId && event.url),
+  );
+
+export async function POST(request: Request) {
+  const agent = request.headers.get("x-manifest-agent");
+  const secret =
+    agent === "speech-to-speech"
+      ? process.env.SPEECH_TO_SPEECH_INGEST_KEY
+      : agent === "stt-tts"
+        ? process.env.STT_TTS_INGEST_KEY
+        : undefined;
+  const token = Buffer.from(request.headers.get("authorization") || "");
+  const expected = Buffer.from(`Bearer ${secret || ""}`);
+  if (
+    !secret ||
+    token.length !== expected.length ||
+    !timingSafeEqual(token, expected)
+  ) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const reader = request.body?.getReader();
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  if (reader) {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      length += value.byteLength;
+      if (length > 512_000) {
+        await reader.cancel();
+        return Response.json({ error: "Payload too large" }, { status: 413 });
+      }
+      chunks.push(value);
+    }
+  }
+  let body;
+  try {
+    body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    return Response.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+  const result = eventSchema.safeParse(body);
+  if (!result.success)
+    return Response.json({ error: "Invalid event" }, { status: 400 });
+
+  const { data, error } = await database().rpc("ingest_agent_event", {
+    source_agent: agent,
+    event: result.data,
+  });
+  if (error) {
+    console.error("Ingestion database error", error.code);
+    return Response.json({ error: "Could not save event" }, { status: 503 });
+  }
+  if (!data)
+    return Response.json({ error: "Session not available" }, { status: 409 });
+  return Response.json({ id: data });
+}
