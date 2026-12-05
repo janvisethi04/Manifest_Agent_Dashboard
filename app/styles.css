@@ -17,6 +17,7 @@
 }
 body {
   margin: 0;
+  display: flow-root;
   min-height: 100vh;
   color: var(--ink);
   font-size: 16px;
