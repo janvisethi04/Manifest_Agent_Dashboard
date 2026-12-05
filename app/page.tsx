@@ -11,7 +11,6 @@ import {
   Users,
   Waypoints,
 } from "lucide-react";
-import { z } from "zod";
 import { login, logout } from "./actions";
 import TabStatus from "./tab-status";
 import {
@@ -23,29 +22,21 @@ import {
 
 export const dynamic = "force-dynamic";
 type Query = Record<string, string | string[] | undefined>;
-type Participant = { id: string; email: string };
-type Session = {
-  id: string;
-  status: string;
-  board_status: string;
-  updated_at: string;
-  participant: Participant;
-};
 const labels: Record<Agent, string> = {
   "speech-to-speech": "Speech to Speech Agent",
   "stt-tts": "STT-TTS Agent",
 };
-const statuses = {
-  active: "In progress",
-  interrupted: "Interrupted",
+const participantStatuses = {
+  not_started: "Not Started",
+  pending: "Pending",
+  left: "Left",
   completed: "Completed",
 };
-const boardStatuses = {
-  pending: "Pending",
-  public: "Public",
-  blocked: "Sharing blocked",
-  failed: "Failed",
-};
+function participantStatus(latestStatus: string, hasMessages: boolean) {
+  if (latestStatus === "completed") return "completed";
+  if (latestStatus === "interrupted") return "left";
+  return hasMessages ? "pending" : "not_started";
+}
 const displayDate = new Intl.DateTimeFormat("en-IN", {
   dateStyle: "medium",
   timeStyle: "short",
@@ -175,23 +166,9 @@ export default async function Page({
 
 async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
   const q = typeof query.q === "string" ? query.q.trim().slice(0, 254) : "";
-  const since =
-    typeof query.since === "string" &&
-    /^\d{4}-\d{2}-\d{2}$/.test(query.since) &&
-    Number.isFinite(Date.parse(query.since))
-      ? query.since
-      : "";
-  const status =
-    typeof query.status === "string" && Object.hasOwn(statuses, query.status)
-      ? query.status
-      : "";
   const page = Math.max(
     1,
     Math.min(100000, Number.parseInt(String(query.page), 10) || 1),
-  );
-  const sessionPage = Math.max(
-    1,
-    Math.min(100000, Number.parseInt(String(query.sessionPage), 10) || 1),
   );
   const pageSize = 20;
   const db = database();
@@ -201,52 +178,20 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
     .eq("agent", agent);
   if (q)
     directory = directory.ilike("email", `%${q.replace(/[\\%_]/g, "\\$&")}%`);
-  const userId = z.uuid().safeParse(query.user).data;
-  let listing = db
-    .from("agent_sessions")
-    .select(
-      "id,status,board_status,updated_at,participant:participants!inner(id,email)",
-      { count: "exact" },
-    )
-    .eq("agent", agent)
-    .eq("participant_id", userId ?? "00000000-0000-0000-0000-000000000000");
-  if (since) listing = listing.gte("created_at", `${since}T00:00:00+05:30`);
-  if (status) listing = listing.eq("status", status);
-  const [
-    { data: participants, count, error },
-    { data: summaryRows },
-    sessions,
-  ] = await Promise.all([
-    directory
-      .order("updated_at", { ascending: false })
-      .order("participant_id")
-      .range((page - 1) * pageSize, page * pageSize - 1),
-    db.rpc("agent_summary", { source_agent: agent }),
-    userId
-      ? listing
-          .order("updated_at", { ascending: false })
-          .order("id")
-          .range((sessionPage - 1) * pageSize, sessionPage * pageSize - 1)
-      : { data: [], count: 0, error: null },
-  ]);
+  const [{ data: participants, count, error }, { data: summaryRows }] =
+    await Promise.all([
+      directory
+        .order("updated_at", { ascending: false })
+        .order("participant_id")
+        .range((page - 1) * pageSize, page * pageSize - 1),
+      db.rpc("agent_summary", { source_agent: agent }),
+    ]);
   const summary = summaryRows?.[0] || { total: 0, completed: 0, public_boards: 0 };
   const total = { count: summary.total };
   const completed = { count: summary.completed };
   const boards = { count: summary.public_boards };
-  const rows = (sessions.data || []) as unknown as Session[];
-  const selected = participants?.find(
-    (person) => person.participant_id === query.user,
-  );
   function url(values: Record<string, string>) {
-    const params = new URLSearchParams({
-      agent,
-      q,
-      since,
-      status,
-      page: String(page),
-      ...(selected ? { user: selected.participant_id } : {}),
-      ...values,
-    });
+    const params = new URLSearchParams({ agent, q, page: String(page), ...values });
     for (const [key, value] of Array.from(params))
       if (!value) params.delete(key);
     return `/?${params}`;
@@ -306,8 +251,10 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
               <thead>
                 <tr>
                   <th>Email</th>
+                  <th>Name</th>
                   <th>Sessions</th>
                   <th>Last activity</th>
+                  <th>Status</th>
                   <th>
                     <span className="sr-only">Actions</span>
                   </th>
@@ -315,12 +262,7 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
               </thead>
               <tbody>
                 {participants.map((person) => (
-                  <tr
-                    key={person.participant_id}
-                    data-selected={
-                      selected?.participant_id === person.participant_id
-                    }
-                  >
+                  <tr key={person.participant_id}>
                     <td>
                       <span className="person">
                         <span className="avatar">
@@ -329,16 +271,24 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
                         {person.email}
                       </span>
                     </td>
+                    <td>{person.user_name || "—"}</td>
                     <td>{person.session_count}</td>
                     <td>{displayDate.format(new Date(person.updated_at))}</td>
                     <td>
+                      {tag(
+                        participantStatus(
+                          person.latest_status,
+                          person.has_messages,
+                        ),
+                        participantStatuses,
+                      )}
+                    </td>
+                    <td>
                       <Link
                         className="quiet-link"
-                        href={
-                          url({ user: person.participant_id }) + "#sessions"
-                        }
+                        href={`/session/${person.latest_session_id}`}
                       >
-                        View sessions
+                        Open session
                       </Link>
                     </td>
                   </tr>
@@ -359,114 +309,15 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
         {(page > 1 || (count ?? 0) > page * pageSize) && (
           <nav className="pagination" aria-label="Participant pages">
             {page > 1 && (
-              <Link href={url({ page: String(page - 1), user: "" })}>
-                Previous
-              </Link>
+              <Link href={url({ page: String(page - 1) })}>Previous</Link>
             )}
             <span>Page {page}</span>
             {(count ?? 0) > page * pageSize && (
-              <Link href={url({ page: String(page + 1), user: "" })}>Next</Link>
+              <Link href={url({ page: String(page + 1) })}>Next</Link>
             )}
           </nav>
         )}
       </section>
-      {selected && (
-        <section className="panel" id="sessions">
-          <div className="panel-head">
-            <div>
-              <h2>Session history</h2>
-              <p>{selected.email}</p>
-            </div>
-            <form className="filters">
-              <input type="hidden" name="agent" value={agent} />
-              <input type="hidden" name="q" value={q} />
-              <input type="hidden" name="page" value={page} />
-              <input
-                type="hidden"
-                name="user"
-                value={selected.participant_id}
-              />
-              <label>
-                From
-                <input type="date" name="since" defaultValue={since} />
-              </label>
-              <label>
-                Status
-                <select name="status" defaultValue={status}>
-                  <option value="">All statuses</option>
-                  {Object.entries(statuses).map(([key, label]) => (
-                    <option key={key} value={key}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button className="primary">Filter</button>
-            </form>
-          </div>
-          {sessions.error ? (
-            <p className="empty error">Sessions could not be loaded.</p>
-          ) : rows.length ? (
-            <div className="table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Last activity</th>
-                    <th>Session status</th>
-                    <th>Miro board</th>
-                    <th>
-                      <span className="sr-only">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => (
-                    <tr key={row.id}>
-                      <td>{displayDate.format(new Date(row.updated_at))}</td>
-                      <td>{tag(row.status, statuses)}</td>
-                      <td>{tag(row.board_status, boardStatuses)}</td>
-                      <td>
-                        <Link
-                          className="quiet-link"
-                          href={`/session/${row.id}`}
-                        >
-                          Open details
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <p className="empty">No sessions match these filters.</p>
-          )}
-          {(sessionPage > 1 ||
-            (sessions.count ?? 0) > sessionPage * pageSize) && (
-            <nav className="pagination" aria-label="Session pages">
-              {sessionPage > 1 && (
-                <Link
-                  href={
-                    url({ sessionPage: String(sessionPage - 1) }) + "#sessions"
-                  }
-                >
-                  Previous
-                </Link>
-              )}
-              <span>Page {sessionPage}</span>
-              {(sessions.count ?? 0) > sessionPage * pageSize && (
-                <Link
-                  href={
-                    url({ sessionPage: String(sessionPage + 1) }) + "#sessions"
-                  }
-                >
-                  Next
-                </Link>
-              )}
-            </nav>
-          )}
-        </section>
-      )}
     </>
   );
 }

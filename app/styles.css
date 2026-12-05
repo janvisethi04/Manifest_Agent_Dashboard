@@ -411,6 +411,7 @@ td:last-child {
   color: #a7b1ff;
 }
 .tag.interrupted,
+.tag.left,
 .tag.blocked,
 .tag.failed {
   background: #452239;
