@@ -322,6 +322,15 @@ select {
 }
 .table-scroll {
   overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent-strong) transparent;
+}
+.table-scroll::-webkit-scrollbar {
+  height: 8px;
+}
+.table-scroll::-webkit-scrollbar-thumb {
+  background: var(--accent-strong);
+  border-radius: 8px;
 }
 table {
   width: 100%;
@@ -355,6 +364,14 @@ td:last-child {
   display: flex;
   align-items: center;
   gap: 0.65rem;
+  max-width: 320px;
+  overflow: hidden;
+}
+.person span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }
 .avatar {
   width: 30px;

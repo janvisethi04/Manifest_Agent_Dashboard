@@ -268,7 +268,7 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
                         <span className="avatar">
                           {person.email.slice(0, 2).toUpperCase()}
                         </span>
-                        {person.email}
+                        <span>{person.email}</span>
                       </span>
                     </td>
                     <td>{person.user_name || "—"}</td>
