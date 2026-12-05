@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { login, logout } from "./actions";
 import TabStatus from "./tab-status";
+import PasswordField from "./password-field";
+import SubmitButton from "./submit-button";
 import {
   currentAdmin,
   dashboardAdminEmail,
@@ -82,19 +84,14 @@ export default async function Page({
           <form action={login}>
             <label>
               Password
-              <input
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                required
-              />
+              <PasswordField />
             </label>
             {query.error && (
               <p className="error" role="alert">
                 Sign-in failed. Check your password and try again.
               </p>
             )}
-            <button className="primary">Sign in</button>
+            <SubmitButton className="primary">Sign in</SubmitButton>
           </form>
         ) : (
           <p className="error" role="status">
@@ -113,7 +110,6 @@ export default async function Page({
         <div className="frame bar-inner">
           {brand()}
           <form action={logout} className="account">
-            <span>{admin.email}</span>
             <button title="Sign out" aria-label="Sign out">
               <LogOut size={17} />
             </button>
@@ -238,7 +234,7 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
                 defaultValue={q}
               />
             </label>
-            <button className="primary">Search</button>
+            <SubmitButton className="primary">Search</SubmitButton>
           </form>
         </div>
         {error ? (
