@@ -214,29 +214,14 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
   if (status) listing = listing.eq("status", status);
   const [
     { data: participants, count, error },
-    total,
-    completed,
-    boards,
+    { data: summaryRows },
     sessions,
   ] = await Promise.all([
     directory
       .order("updated_at", { ascending: false })
       .order("participant_id")
       .range((page - 1) * pageSize, page * pageSize - 1),
-    db
-      .from("agent_participant_directory")
-      .select("*", { count: "exact", head: true })
-      .eq("agent", agent),
-    db
-      .from("agent_sessions")
-      .select("id", { count: "exact", head: true })
-      .eq("agent", agent)
-      .eq("status", "completed"),
-    db
-      .from("agent_sessions")
-      .select("id", { count: "exact", head: true })
-      .eq("agent", agent)
-      .eq("board_status", "public"),
+    db.rpc("agent_summary", { source_agent: agent }),
     userId
       ? listing
           .order("updated_at", { ascending: false })
@@ -244,6 +229,10 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
           .range((sessionPage - 1) * pageSize, sessionPage * pageSize - 1)
       : { data: [], count: 0, error: null },
   ]);
+  const summary = summaryRows?.[0] || { total: 0, completed: 0, public_boards: 0 };
+  const total = { count: summary.total };
+  const completed = { count: summary.completed };
+  const boards = { count: summary.public_boards };
   const rows = (sessions.data || []) as unknown as Session[];
   const selected = participants?.find(
     (person) => person.participant_id === query.user,
