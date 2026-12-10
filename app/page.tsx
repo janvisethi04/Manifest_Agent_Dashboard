@@ -26,6 +26,7 @@ export const dynamic = "force-dynamic";
 type Query = Record<string, string | string[] | undefined>;
 const labels: Record<Agent, string> = {
   "speech-to-speech": "Speech to Speech Agent",
+  staging: "Staging",
   "stt-tts": "STT-TTS Agent",
 };
 const participantStatuses = {
@@ -103,7 +104,7 @@ export default async function Page({
   }
 
   const agent: Agent =
-    query.agent === "stt-tts" ? "stt-tts" : "speech-to-speech";
+    query.agent === "stt-tts" ? "stt-tts" : query.agent === "staging" ? "staging" : "speech-to-speech";
   return (
     <>
       <header className="topbar">
@@ -132,6 +133,16 @@ export default async function Page({
           >
             <AudioLines size={18} />
             {labels["speech-to-speech"]}
+            <TabStatus />
+          </Link>
+          <Link
+            aria-current={agent === "staging" ? "page" : undefined}
+            href="/?agent=staging"
+            prefetch
+            scroll={false}
+          >
+            <AudioLines size={18} />
+            {labels.staging}
             <TabStatus />
           </Link>
           <Link
