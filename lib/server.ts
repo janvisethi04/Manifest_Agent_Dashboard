@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 
-export const agents = ["speech-to-speech", "stt-tts"] as const;
+export const agents = ["speech-to-speech", "stt-tts", "staging"] as const;
 export type Agent = (typeof agents)[number];
 
 export function database() {
