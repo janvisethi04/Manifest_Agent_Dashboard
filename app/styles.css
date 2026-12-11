@@ -547,6 +547,19 @@ dd {
 .transcript time {
   color: var(--muted);
 }
+.session-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.session-list li {
+  padding: 0.7rem 0.9rem;
+  border-radius: 10px;
+  background: #1a1240;
+  border: 1px solid var(--line);
+}
 .login {
   width: min(460px, calc(100% - 36px));
   margin: 12vh auto;
