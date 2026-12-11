@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { z } from "zod";
 import {
   Activity,
   AudioLines,
@@ -178,6 +179,10 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
     Math.min(100000, Number.parseInt(String(query.page), 10) || 1),
   );
   const pageSize = 20;
+  const selectedUser =
+    typeof query.user === "string" && z.uuid().safeParse(query.user).success
+      ? query.user
+      : null;
   const db = database();
   let directory = db
     .from("agent_participant_directory")
@@ -185,14 +190,25 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
     .eq("agent", agent);
   if (q)
     directory = directory.ilike("email", `%${q.replace(/[\\%_]/g, "\\$&")}%`);
-  const [{ data: participants, count, error }, { data: summaryRows }] =
-    await Promise.all([
-      directory
-        .order("updated_at", { ascending: false })
-        .order("participant_id")
-        .range((page - 1) * pageSize, page * pageSize - 1),
-      db.rpc("agent_summary", { source_agent: agent }),
-    ]);
+  const [
+    { data: participants, count, error },
+    { data: summaryRows },
+    { data: userSessions },
+  ] = await Promise.all([
+    directory
+      .order("updated_at", { ascending: false })
+      .order("participant_id")
+      .range((page - 1) * pageSize, page * pageSize - 1),
+    db.rpc("agent_summary", { source_agent: agent }),
+    selectedUser
+      ? db
+          .from("agent_sessions")
+          .select("id,status,updated_at,participant:participants!inner(email)")
+          .eq("agent", agent)
+          .eq("participant_id", selectedUser)
+          .order("updated_at", { ascending: false })
+      : Promise.resolve({ data: null }),
+  ]);
   const summary = summaryRows?.[0] || { total: 0, completed: 0, public_boards: 0 };
   const total = { count: summary.total };
   const completed = { count: summary.completed };
@@ -227,6 +243,35 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
           </article>
         ))}
       </section>
+      {selectedUser && (
+        <section className="panel padded" id="sessions">
+          <div className="panel-head">
+            <div>
+              <h2>
+                Sessions
+                {userSessions?.[0]
+                  ? ` for ${(userSessions[0].participant as unknown as { email: string }).email}`
+                  : ""}
+              </h2>
+              <p>{userSessions?.length ?? 0} session(s) for this user</p>
+            </div>
+          </div>
+          {userSessions?.length ? (
+            <ul className="session-list">
+              {userSessions.map((s) => (
+                <li key={s.id}>
+                  <Link className="quiet-link" href={`/session/${s.id}`}>
+                    {displayDate.format(new Date(s.updated_at))} —{" "}
+                    {s.status === "active" ? "In progress" : s.status}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="empty">No sessions found for this user.</p>
+          )}
+        </section>
+      )}
       <section className="panel">
         <div className="panel-head">
           <div>
@@ -279,7 +324,18 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
                       </span>
                     </td>
                     <td>{person.user_name || "—"}</td>
-                    <td>{person.session_count}</td>
+                    <td>
+                      {person.session_count > 1 ? (
+                        <Link
+                          className="quiet-link"
+                          href={`${url({ user: person.participant_id })}#sessions`}
+                        >
+                          {person.session_count}
+                        </Link>
+                      ) : (
+                        person.session_count
+                      )}
+                    </td>
                     <td>{displayDate.format(new Date(person.updated_at))}</td>
                     <td>
                       {tag(
@@ -293,7 +349,11 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
                     <td>
                       <Link
                         className="quiet-link"
-                        href={`/session/${person.latest_session_id}`}
+                        href={
+                          person.session_count > 1
+                            ? `${url({ user: person.participant_id })}#sessions`
+                            : `/session/${person.latest_session_id}`
+                        }
                       >
                         Open session
                       </Link>
