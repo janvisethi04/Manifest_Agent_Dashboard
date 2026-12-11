@@ -560,6 +560,19 @@ dd {
   background: #1a1240;
   border: 1px solid var(--line);
 }
+.session-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.board-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: #7ee7b8;
+}
 .login {
   width: min(460px, calc(100% - 36px));
   margin: 12vh auto;

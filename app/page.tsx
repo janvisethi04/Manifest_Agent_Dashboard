@@ -5,6 +5,7 @@ import {
   Activity,
   AudioLines,
   CircleCheck,
+  ExternalLink,
   LayoutGrid,
   LogOut,
   Search,
@@ -40,6 +41,22 @@ function participantStatus(latestStatus: string, hasMessages: boolean) {
   if (latestStatus === "completed") return "completed";
   if (latestStatus === "interrupted") return "left";
   return hasMessages ? "pending" : "not_started";
+}
+const boardStatusLabels: Record<string, string> = {
+  pending: "Not generated yet",
+  public: "Board ready",
+  blocked: "Held for privacy",
+  failed: "Generation failed",
+};
+function boardCell(status: string | null, url: string | null) {
+  if (status === "public" && url) {
+    return (
+      <a className="quiet-link board-link" href={url} target="_blank" rel="noreferrer">
+        <ExternalLink size={14} /> Open Miro board
+      </a>
+    );
+  }
+  return <span className={`tag ${status || "pending"}`}>{boardStatusLabels[status || "pending"] || "—"}</span>;
 }
 const displayDate = new Intl.DateTimeFormat("en-IN", {
   dateStyle: "medium",
@@ -203,7 +220,7 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
     selectedUser
       ? db
           .from("agent_sessions")
-          .select("id,status,updated_at,participant:participants!inner(email)")
+          .select("id,status,updated_at,board_status,board_url,participant:participants!inner(email)")
           .eq("agent", agent)
           .eq("participant_id", selectedUser)
           .order("updated_at", { ascending: false })
@@ -259,11 +276,12 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
           {userSessions?.length ? (
             <ul className="session-list">
               {userSessions.map((s) => (
-                <li key={s.id}>
+                <li key={s.id} className="session-row">
                   <Link className="quiet-link" href={`/session/${s.id}`}>
                     {displayDate.format(new Date(s.updated_at))} —{" "}
                     {s.status === "active" ? "In progress" : s.status}
                   </Link>
+                  {boardCell(s.board_status, s.board_url)}
                 </li>
               ))}
             </ul>
@@ -307,6 +325,7 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
                   <th>Sessions</th>
                   <th>Last activity</th>
                   <th>Status</th>
+                  <th>Board</th>
                   <th>
                     <span className="sr-only">Actions</span>
                   </th>
@@ -344,6 +363,20 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
                           person.has_messages,
                         ),
                         participantStatuses,
+                      )}
+                    </td>
+                    <td>
+                      {person.public_board_count > 1 ||
+                      (person.public_board_count === 1 && person.latest_board_status !== "public") ? (
+                        <Link
+                          className="quiet-link"
+                          href={`${url({ user: person.participant_id })}#sessions`}
+                        >
+                          {person.public_board_count} board
+                          {person.public_board_count > 1 ? "s" : ""}
+                        </Link>
+                      ) : (
+                        boardCell(person.latest_board_status, person.latest_board_url)
                       )}
                     </td>
                     <td>
