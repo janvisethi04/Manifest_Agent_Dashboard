@@ -66,15 +66,16 @@ const eventSchema = z
       email: email.optional(),
       boardId: z.string().max(200).optional(),
       url: miroUrl.optional(),
-      coachUrl: coachUrl.optional(),
+      coachUrl: coachUrl.nullable().optional(),
       status: z.enum(["public", "blocked", "failed"]),
     }),
   ])
   .refine(
-    (event) =>
-      event.type !== "board" ||
-      event.status !== "public" ||
-      Boolean(event.boardId && event.url),
+    // boardId/url were Miro board artifacts; Miro publishing was removed, so a "public" board
+    // now just means Sanctuary board generation succeeded — it no longer implies a Miro board
+    // exists. Still require boardId whenever a url IS sent (legacy/future Miro-style events),
+    // so those two stay internally consistent with each other.
+    (event) => event.type !== "board" || !event.url || Boolean(event.boardId),
   );
 
 export async function POST(request: Request) {
