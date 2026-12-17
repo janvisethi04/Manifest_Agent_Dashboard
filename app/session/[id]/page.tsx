@@ -17,7 +17,7 @@ export default async function SessionPage({
   const { data: session, error } = await db
     .from("agent_sessions")
     .select(
-      "agent,status,questionnaire,board_url,board_status,participant:participants!inner(id,email)",
+      "agent,status,questionnaire,board_url,board_status,coach_url,participant:participants!inner(id,email)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -67,6 +67,16 @@ export default async function SessionPage({
         <span className={`tag ${session.status}`}>
           {session.status === "active" ? "In progress" : session.status}
         </span>
+        {session.coach_url && (
+          <a
+            className="primary"
+            href={session.coach_url}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Open User Dashboard
+          </a>
+        )}
       </header>
       <div className="detail-grid">
         <div className="detail-stack">
