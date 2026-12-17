@@ -18,6 +18,19 @@ const miroUrl = z.url().refine((value) => {
     return false;
   }
 });
+const coachUrl = z.url().max(2048).refine((value) => {
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === "https:" &&
+      url.pathname.startsWith("/coach/") &&
+      !url.username &&
+      !url.password
+    );
+  } catch {
+    return false;
+  }
+});
 const eventSchema = z
   .discriminatedUnion("type", [
     z.object({
@@ -53,6 +66,7 @@ const eventSchema = z
       email: email.optional(),
       boardId: z.string().max(200).optional(),
       url: miroUrl.optional(),
+      coachUrl: coachUrl.optional(),
       status: z.enum(["public", "blocked", "failed"]),
     }),
   ])

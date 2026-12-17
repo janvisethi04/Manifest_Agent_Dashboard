@@ -58,6 +58,14 @@ function boardCell(status: string | null, url: string | null) {
   }
   return <span className={`tag ${status || "pending"}`}>{boardStatusLabels[status || "pending"] || "—"}</span>;
 }
+function coachCell(coachUrl: string | null | undefined) {
+  if (!coachUrl) return <span className="tag pending">Not available</span>;
+  return (
+    <a className="quiet-link board-link" href={coachUrl} target="_blank" rel="noreferrer">
+      <ExternalLink size={14} /> Open User Dashboard
+    </a>
+  );
+}
 const displayDate = new Intl.DateTimeFormat("en-IN", {
   dateStyle: "medium",
   timeStyle: "short",
@@ -220,7 +228,7 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
     selectedUser
       ? db
           .from("agent_sessions")
-          .select("id,status,updated_at,board_status,board_url,participant:participants!inner(email)")
+          .select("id,status,updated_at,board_status,board_url,coach_url,participant:participants!inner(email)")
           .eq("agent", agent)
           .eq("participant_id", selectedUser)
           .order("updated_at", { ascending: false })
@@ -282,6 +290,7 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
                     {s.status === "active" ? "In progress" : s.status}
                   </Link>
                   {boardCell(s.board_status, s.board_url)}
+                  {coachCell(s.coach_url)}
                 </li>
               ))}
             </ul>
@@ -326,6 +335,7 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
                   <th>Last activity</th>
                   <th>Status</th>
                   <th>Board</th>
+                  <th>User Dashboard</th>
                   <th>
                     <span className="sr-only">Actions</span>
                   </th>
@@ -379,6 +389,7 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
                         boardCell(person.latest_board_status, person.latest_board_url)
                       )}
                     </td>
+                    <td>{coachCell(person.latest_coach_url)}</td>
                     <td>
                       <Link
                         className="quiet-link"
