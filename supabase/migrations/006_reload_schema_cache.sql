@@ -1,0 +1,11 @@
+-- Migration 005 (directory_board_info) added board_status/board_url/public_board_count columns
+-- to the agent_participant_directory view via drop+create, but PostgREST caches view column
+-- metadata separately from the underlying SQL. Without a reload notification, the dashboard's
+-- REST queries against this view can keep serving the pre-005 column shape (missing board info)
+-- even though direct table queries and the view's own SQL are already correct — this is a known
+-- Supabase/PostgREST gotcha whenever a view's exposed columns change.
+--
+-- Any future migration that changes this (or any other) view's shape should end with the same
+-- notify so PostgREST picks it up immediately instead of serving stale metadata until the next
+-- unrelated schema change happens to trigger a reload.
+notify pgrst, 'reload schema';
