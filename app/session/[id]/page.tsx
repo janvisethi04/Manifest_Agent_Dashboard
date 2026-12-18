@@ -100,12 +100,12 @@ export default async function SessionPage({
             )}
           </section>
           <section className="panel padded">
-            <h2>Miro Board</h2>
+            <h2>Board</h2>
             <p>
               {
                 (
                   {
-                    public: "Public view-only",
+                    public: "Ready",
                     blocked: "Sharing blocked",
                     failed: "Board creation failed",
                     pending: "Pending",
@@ -113,17 +113,31 @@ export default async function SessionPage({
                 )[session.board_status]
               }
             </p>
-            {session.board_status === "public" && session.board_url && (
+            {session.board_status === "public" && (
               <div className="board-actions">
-                <a
-                  className="primary"
-                  href={session.board_url}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Open board
-                </a>
-                <Copy url={session.board_url} />
+                {session.coach_url && (
+                  <a
+                    className="primary"
+                    href={session.coach_url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    View board on User Dashboard
+                  </a>
+                )}
+                {session.board_url && (
+                  <>
+                    <a
+                      className="primary"
+                      href={session.board_url}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Open Miro board
+                    </a>
+                    <Copy url={session.board_url} />
+                  </>
+                )}
               </div>
             )}
           </section>
