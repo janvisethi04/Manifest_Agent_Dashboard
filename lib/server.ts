@@ -19,9 +19,19 @@ export type QuestionStatus = "answered" | "skipped" | "not_reached";
 export function questionStatus(
   progress: Record<string, string> | null | undefined,
   key: string,
+  // questionnaire_progress is only ever written by the live per-question capture call, at the
+  // moment each question is answered — a returning user whose profile already had answers
+  // before that capture logic fired (or before it existed at all) has real data in the older
+  // `questionnaire` jsonb column but nothing in questionnaire_progress. Without this fallback,
+  // every one of their questions shows "Left Here / Not Reached" despite genuinely being answered.
+  answers?: Record<string, unknown> | null,
+  answersKey: string = key,
 ): QuestionStatus {
   const value = progress?.[key];
-  return value === "answered" || value === "skipped" ? value : "not_reached";
+  if (value === "answered" || value === "skipped") return value;
+  const fallbackValue = answers?.[answersKey];
+  if (typeof fallbackValue === "string" && fallbackValue.trim()) return "answered";
+  return "not_reached";
 }
 
 export function database() {
