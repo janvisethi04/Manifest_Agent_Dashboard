@@ -1,3 +1,5 @@
+import Image from "next/image";
+import converseLogo from "./logo.png";
 import Link from "next/link";
 import { Suspense } from "react";
 import { z } from "zod";
@@ -9,7 +11,6 @@ import {
   LayoutGrid,
   LogOut,
   Search,
-  Sparkles,
   Users,
 } from "lucide-react";
 import { login, logout } from "./actions";
@@ -64,10 +65,17 @@ const displayDate = new Intl.DateTimeFormat("en-IN", {
 function brand() {
   return (
     <div className="brand">
-      <span className="brandmark">
-        <Sparkles size={20} />
+      {/* Center the original square PNG on its visible wordmark. */}
+      <span style={{ width: "clamp(100px, 32vw, 150px)", aspectRatio: "300 / 82", overflow: "hidden", display: "flex", alignItems: "center", flexShrink: 0 }}>
+        <Image
+          src={converseLogo}
+          alt="Converse AI"
+          unoptimized
+          loading="eager"
+          style={{ width: "100%", height: "auto" }}
+        />
       </span>
-      <span>
+      <span style={{ borderLeft: "1px solid var(--line)", paddingLeft: "0.75rem" }}>
         Manifest <em>2027</em>
         <small>Agent dashboard</small>
       </span>
