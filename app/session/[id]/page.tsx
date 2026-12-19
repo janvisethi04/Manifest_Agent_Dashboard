@@ -1,3 +1,4 @@
+import DashboardShell from "../../dashboard-shell";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
@@ -48,16 +49,22 @@ export default async function SessionPage({
     timeZone: "Asia/Kolkata",
   });
   return (
-    <main className="frame workspace detail">
+    <DashboardShell active="sessions">
+      <div className="session-detail">
       <Link
-        className="quiet-link"
-        href={`/?${new URLSearchParams({ agent: session.agent, q: participant.email, user: participant.id })}#sessions`}
+        className="back-link"
+        href={`/?${new URLSearchParams({ agent: session.agent, user: participant.id })}`}
       >
-        Back to sessions
+        ← Session history
       </Link>
-      <header className="headline">
+      <header className="detail-heading">
         <div>
-          <h1>Session details</h1>
+          <div className="title-line">
+            <h1>Session details</h1>
+            <span className={"tag " + session.status}>
+              {session.status === "active" ? "In progress" : session.status}
+            </span>
+          </div>
           <p>
             {participant.email} ·{" "}
             {session.agent === "stt-tts"
@@ -65,9 +72,6 @@ export default async function SessionPage({
               : "Speech to Speech Agent"}
           </p>
         </div>
-        <span className={`tag ${session.status}`}>
-          {session.status === "active" ? "In progress" : session.status}
-        </span>
         {session.coach_url && (
           <a
             className="primary"
@@ -79,8 +83,12 @@ export default async function SessionPage({
           </a>
         )}
       </header>
-      <div className="detail-grid">
-        <div className="detail-stack">
+      <nav className="jump-links" aria-label="Session sections">
+        <a href="#journey">Journey</a>
+        <a href="#conversation">Conversation ({messages.length})</a>
+        <a href="#admin-edit">Admin edit</a>
+      </nav>
+      <div id="journey" className="journey-grid">
           <JourneyTimeline
             sessionId={id}
             callId={session.external_id}
@@ -97,12 +105,11 @@ export default async function SessionPage({
             pngReady={session.board_png_ready}
             coachUrl={session.coach_url}
           />
-          <AdminEditPanel sessionId={id} callId={session.external_id} snapshot={adminSnapshot} />
-        </div>
-        <section className="panel padded">
+      </div>
+        <section id="conversation" className="panel padded">
           <h2>Conversation</h2>
           {messages.length ? (
-            <ol className="transcript">
+            <ol className="transcript" tabIndex={0} aria-label="Conversation transcript">
               {messages.map((message) => (
                 <li key={message.id} className={message.speaker}>
                   <header>
@@ -121,7 +128,10 @@ export default async function SessionPage({
             <p>No transcript saved yet.</p>
           )}
         </section>
+        <div id="admin-edit">
+          <AdminEditPanel sessionId={id} callId={session.external_id} snapshot={adminSnapshot} />
+        </div>
       </div>
-    </main>
+    </DashboardShell>
   );
 }

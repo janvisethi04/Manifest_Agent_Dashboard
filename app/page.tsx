@@ -3,18 +3,9 @@ import converseLogo from "./logo.png";
 import Link from "next/link";
 import { Suspense } from "react";
 import { z } from "zod";
-import {
-  Activity,
-  AudioLines,
-  CircleCheck,
-  ExternalLink,
-  LayoutGrid,
-  LogOut,
-  Search,
-  Users,
-} from "lucide-react";
-import { login, logout } from "./actions";
-import SessionDialog from "./session-dialog";
+import { ArrowLeft, ChevronRight, ExternalLink, Search } from "lucide-react";
+import { login } from "./actions";
+import DashboardShell, { sections } from "./dashboard-shell";
 import PasswordField from "./password-field";
 import SubmitButton from "./submit-button";
 import {
@@ -51,17 +42,17 @@ function boardCell(status: string | null) {
   return <span className={`tag ${status || "pending"}`}>{boardStatusLabels[status || "pending"] || "—"}</span>;
 }
 function coachCell(coachUrl: string | null | undefined) {
-  if (!coachUrl) return <span className="tag pending">Not available</span>;
+  if (!coachUrl) return <span className="unavailable">Unavailable</span>;
   return (
     <a className="quiet-link board-link" href={coachUrl} target="_blank" rel="noreferrer">
-      <ExternalLink size={14} /> Open User Dashboard
+      <ExternalLink size={14} /> Dashboard
     </a>
   );
 }
 function formBadge(progress: Record<string, string> | null | undefined) {
   const p = progress || {};
   const lastKey = QUESTION_ORDER.find((k) => !(k in p));
-  if (lastKey) return `Left at ${lastKey}`;
+  if (lastKey) return `Left at ${lastKey.replaceAll("_", " ")}`;
   const values = Object.values(p);
   const answered = values.filter((v) => v === "answered").length;
   const skipped = values.filter((v) => v === "skipped").length;
@@ -72,11 +63,6 @@ function voiceBadge(status: string, dropOffReason: string | null | undefined) {
   if (status === "interrupted")
     return dropOffReason === "ws_disconnect" || dropOffReason === "tab_closed" ? "Cut mid-call" : "Auto-ended";
   return "Not started";
-}
-function pngBadge(boardStatus: string | null | undefined, pngReady: boolean | null | undefined) {
-  if (pngReady || boardStatus === "public") return "PNG Ready";
-  if (boardStatus === "failed") return "Failed";
-  return "Not Generated";
 }
 const displayDate = new Intl.DateTimeFormat("en-IN", {
   dateStyle: "medium",
@@ -149,38 +135,14 @@ export default async function Page({
   }
 
   const agent: Agent = "speech-to-speech";
+  const view = sections.find((item) => item.id === query.view)?.id ?? "users";
   return (
-    <>
-      <header className="topbar">
-        <div className="frame bar-inner">
-          {brand()}
-          <form action={logout} className="account">
-            <button title="Sign out" aria-label="Sign out">
-              <LogOut size={17} />
-            </button>
-          </form>
-        </div>
-      </header>
-      <main className="frame workspace">
-        <div className="headline">
-          <div>
-            <span className="agent-caption"><AudioLines size={16} /> Speech to Speech Agent</span>
-            <h1>Agent dashboard</h1>
-            <p>Manage participants, conversations, and vision boards.</p>
-          </div>
-        </div>
-        <Suspense
-          key={JSON.stringify([query.view, query.q, query.page])}
-          fallback={
-            <p className="panel empty" role="status">
-              Loading dashboard…
-            </p>
-          }
-        >
-          <AgentContent agent={agent} query={query} />
-        </Suspense>
-      </main>
-    </>
+    <DashboardShell active={query.user ? "sessions" : view}>
+      <Suspense key={JSON.stringify([view, query.q, query.page, query.user])}
+        fallback={<p className="panel empty" role="status">Loading dashboard…</p>}>
+        <AgentContent agent={agent} query={query} />
+      </Suspense>
+    </DashboardShell>
   );
 }
 
@@ -195,8 +157,8 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
     typeof query.user === "string" && z.uuid().safeParse(query.user).success
       ? query.user
       : null;
-  const view = query.view === "completed" || query.view === "boards" ? query.view : "users";
-  const title = view === "completed" ? "Completed sessions" : view === "boards" ? "Public boards" : "Participants";
+  const current = sections.find((item) => item.id === query.view) ?? sections[0];
+  const { id: view, label: title } = current;
   const db = database();
   // Filter before paging so hidden accounts never affect totals or page boundaries.
   const directory = [];
@@ -204,7 +166,7 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
   const batch = 500;
   for (let offset = 0; ; offset += batch) {
     const { data, error } = await db.from("agent_participant_directory")
-      .select("participant_id,email,user_name,session_count,updated_at,latest_session_id,latest_status,has_messages,public_board_count,latest_board_status,latest_coach_url,latest_questionnaire_progress,latest_drop_off_reason,latest_board_png_ready")
+      .select("participant_id,email,user_name,session_count,updated_at,latest_session_id,latest_status,has_messages,public_board_count,latest_board_status,latest_coach_url,latest_questionnaire_progress,latest_drop_off_reason")
       .eq("agent", agent)
       .order("updated_at", { ascending: false })
       .order("participant_id")
@@ -256,7 +218,8 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
         .select("id,participant_id,status,updated_at,board_status,coach_url", { count: "exact" })
         .eq("agent", agent)
         .order("updated_at", { ascending: false }).order("id");
-      request = view === "boards" ? request.eq("board_status", "public") : request.eq("status", "completed");
+      if (view === "boards") request = request.eq("board_status", "public");
+      if (view === "completed") request = request.eq("status", "completed");
       if (term && !broadSearch) request = request.in("participant_id", [...byId.keys()]);
       else if (excluded.length) request = request.not("participant_id", "in", "(" + excluded.join(",") + ")");
       const result = await request.range(offset, offset + (broadSearch ? batch : pageSize) - 1);
@@ -281,209 +244,114 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
     return `/?${params}`;
   }
 
+  function sessionStatus(status: string) {
+    return <span className={"tag " + status}>{status === "active" ? "In progress" : status}</span>;
+  }
+  function timestamp(value: string) {
+    const date = new Date(value);
+    return <time dateTime={value}>{displayDate.format(date)}</time>;
+  }
+  const totalSessions = directory.reduce((sum, person) => sum + Number(person.session_count), 0);
+  const totals = { users: directory.length, sessions: totalSessions, completed: completed.count, boards: boardCount };
+  const sessions = selected ? (userSessions ?? []).map((s) => ({ ...s, person: selected })) : activity;
+  const back = url({}) + "#results";
+  const showHistory = Boolean(selected);
   return (
     <>
-      <section className="metrics" aria-label="Agent activity">
-        {[
-          { id: "users", label: "Users", value: directory.length, icon: Users },
-          {
-            id: "completed",
-            label: "Completed sessions",
-            value: completed.count,
-            icon: CircleCheck,
-          },
-          { id: "boards", label: "Public boards", value: boardCount, icon: LayoutGrid },
-        ].map(({ id, label, value, icon: Icon }) => (
-          <Link key={id} className="metric" href={url({ view: id, page: "1" }) + "#results"}
-            aria-current={view === id ? "page" : undefined} prefetch={false}>
-            <span className="metric-icon">
-              <Icon size={20} />
-            </span>
-            <div>
-              <p>{label}</p>
-              <strong>{value ?? "—"}</strong>
-            </div>
-          </Link>
-        ))}
-      </section>
-      {selected && (
-        <SessionDialog key={selected.participant_id} returnTo={url({})}>
-          <div className="panel-head">
-            <div>
-              <h2 id="sessions-title">
-                Sessions
-                {" for " + selected.email}
-              </h2>
-              <p>{userSessions?.length ?? 0} {userSessions?.length === 1 ? "session" : "sessions"}</p>
-            </div>
-          </div>
-          {history.error ? <p className="empty error">Could not load sessions.</p> : userSessions?.length ? (
-            <ul className="session-list">
-              {userSessions.map((s) => (
-                <li key={s.id} className="session-row">
-                  <Link className="session-date" href={`/session/${s.id}`}>
-                    {displayDate.format(new Date(s.updated_at))}
-                    <span>{s.status === "active" ? "In progress" : s.status}</span>
-                  </Link>
-                  {boardCell(s.board_status)}
-                  {coachCell(s.coach_url)}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="empty">No sessions found for this user.</p>
-          )}
-        </SessionDialog>
+      {selected ? (
+        <header className="page-heading">
+          <Link className="back-link" href={back}><ArrowLeft size={16} /> Participants</Link>
+          <h1>{selected.user_name || selected.email}</h1>
+          {selected.user_name && <p>{selected.email}</p>}
+        </header>
+      ) : (
+        <>
+          <header className="page-heading overview">
+            <p>Speech to Speech Agent</p>
+            <h1>Agent dashboard</h1>
+          </header>
+          <nav className="overview-cards" aria-label="All-time totals">
+            {sections.map(({ id, label, icon: Icon }) => (
+              <Link key={id} className={"stat stat-" + id} href={url({ view: id, page: "1" })}
+                aria-current={view === id ? "page" : undefined} prefetch={false}>
+                <span><Icon size={18} />{label}</span>
+                <strong>{totals[id]?.toLocaleString("en-IN") ?? "—"}</strong>
+                <ChevronRight size={16} />
+              </Link>
+            ))}
+          </nav>
+        </>
       )}
-      <section className="panel results-panel" id="results">
+      <section className="panel directory" id="results">
         <div className="panel-head">
           <div>
-            <h2>{title}</h2>
-            <p>{count} {view === "users" ? "users" : view === "boards" ? "boards" : "sessions"}{q && <> matching “{q}”</>}</p>
+            <h2>{showHistory ? "Session history" : title}</h2>
+            <p>{showHistory ? sessions.length : count} {showHistory ? "sessions" : "results"}{q && !showHistory && <> matching “{q}”</>} · Times in IST</p>
           </div>
-          <form className="filters" method="get" action="/#results" key={q}>
-            <input type="hidden" name="view" value={view} />
-            <input type="hidden" name="agent" value={agent} />
-            <label className="search">
-              <Search size={17} />
-              <input
-                name="q"
-                type="search"
-                aria-label="Search by name or email"
-                placeholder="Search by name or email"
-                defaultValue={q}
-              />
-            </label>
-            <button type="submit" className="primary">Search</button>
-            {q && <Link className="quiet-link" href={url({ q: "", page: "1" }) + "#results"}>Clear</Link>}
-          </form>
+          {!showHistory && (
+            <form className="filters" method="get" action="/" key={q}>
+              <input type="hidden" name="view" value={view} />
+              <label className="search">
+                <Search size={17} />
+                <input name="q" type="search" aria-label="Search by name or email" placeholder="Search name or email" defaultValue={q} />
+              </label>
+              <button type="submit" className="primary">Search</button>
+              {q && <Link className="quiet-link" href={url({ q: "", page: "1" })}>Clear</Link>}
+            </form>
+          )}
         </div>
-        {view !== "users" ? (
-          activity.length ? (
-            <ul className="session-list">
-              {activity.map((s) => (
-                <li key={s.id} className="session-row">
-                  <Link className="session-date" href={`/session/${s.id}`}>
-                    {s.person.user_name || s.person.email}
-                    {s.person.user_name && <span>{s.person.email}</span>}
-                    <span>{displayDate.format(new Date(s.updated_at))} · {s.status}</span>
-                  </Link>
-                  {boardCell(s.board_status)}
-                  {coachCell(s.coach_url)}
-                </li>
-              ))}
-            </ul>
-          ) : <p className="empty">{q ? "No matches for this search." : "No activity yet."}</p>
-        ) : participants.length ? (
-          <div className="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Email</th>
-                  <th>Name</th>
-                  <th>Sessions</th>
-                  <th>Last activity</th>
-                  <th>Status</th>
-                  <th>Form</th>
-                  <th>Voice Call</th>
-                  <th>Vision Board PNG</th>
-                  <th>Board</th>
-                  <th>User Dashboard</th>
-                  <th>
-                    <span className="sr-only">Actions</span>
-                  </th>
+        {history.error ? <p className="empty error">Could not load sessions.</p> : showHistory || view !== "users" ? (
+          sessions.length ? (
+            <table className="records activity-table">
+              <thead><tr><th>{showHistory ? "Session" : "Participant"}</th><th>Last activity</th><th>Status</th><th>Board</th><th>User dashboard</th></tr></thead>
+              <tbody>{sessions.map((s) => (
+                <tr key={s.id}>
+                  <td><Link className="record-link" href={"/session/" + s.id}>
+                    {showHistory ? "Session · " + s.id.slice(0, 8) : s.person.user_name || s.person.email}
+                    {!showHistory && s.person.user_name && <small>{s.person.email}</small>}
+                    <span>Open session ›</span>
+                  </Link></td>
+                  <td data-label="Last activity">{timestamp(s.updated_at)}</td>
+                  <td data-label="Status">{sessionStatus(s.status)}</td>
+                  <td data-label="Board">{boardCell(s.board_status)}</td>
+                  <td data-label="User dashboard">{coachCell(s.coach_url)}</td>
                 </tr>
-              </thead>
-              <tbody>
-                {participants.map((person) => (
-                  <tr key={person.participant_id}>
-                    <td>
-                      <span className="person">
-                        <span className="avatar">
-                          {person.email.slice(0, 2).toUpperCase()}
-                        </span>
-                        <span>{person.email}</span>
-                      </span>
-                    </td>
-                    <td>{person.user_name || "—"}</td>
-                    <td>
-                      <Link
-                        className="session-count"
-                        aria-label={`Open sessions for ${person.email}`}
-                        scroll={false}
-                        href={person.session_count > 1
-                          ? url({ user: person.participant_id })
-                          : `/session/${person.latest_session_id}`}
-                      >
-                        {person.session_count}
-                      </Link>
-                    </td>
-                    <td>{displayDate.format(new Date(person.updated_at))}</td>
-                    <td>
-                      {tag(
-                        participantStatus(
-                          person.latest_status,
-                          person.has_messages,
-                        ),
-                        participantStatuses,
-                      )}
-                    </td>
-                    <td>{formBadge(person.latest_questionnaire_progress as Record<string, string> | null)}</td>
-                    <td>{voiceBadge(person.latest_status, person.latest_drop_off_reason)}</td>
-                    <td>{pngBadge(person.latest_board_status, person.latest_board_png_ready)}</td>
-                    <td>
-                      {person.public_board_count > 1 ||
-                      (person.public_board_count === 1 && person.latest_board_status !== "public") ? (
-                        <Link
-                          className="quiet-link"
-                          scroll={false}
-                          href={url({ user: person.participant_id })}
-                        >
-                          {person.public_board_count} board
-                          {person.public_board_count > 1 ? "s" : ""}
-                        </Link>
-                      ) : (
-                        boardCell(person.latest_board_status)
-                      )}
-                    </td>
-                    <td>{coachCell(person.latest_coach_url)}</td>
-                    <td>
-                      <Link
-                        className="quiet-link"
-                        scroll={person.session_count <= 1}
-                        href={
-                          person.session_count > 1
-                            ? url({ user: person.participant_id })
-                            : `/session/${person.latest_session_id}`
-                        }
-                      >
-                        {person.session_count > 1 ? "View sessions" : "Open session"}
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
+              ))}</tbody>
             </table>
-          </div>
-        ) : (
-          <div className="empty">
-            <Activity size={23} />
-            <p>
-              {q
-                ? "No name or email matches your search."
-                : "No users have been captured for this agent yet."}
-            </p>
-          </div>
-        )}
-        {(page > 1 || (count ?? 0) > page * pageSize) && (
+          ) : <p className="empty">{q ? "No matching sessions." : "No sessions found."}</p>
+        ) : participants.length ? (
+          <table className="records people-table">
+            <thead><tr><th>Participant</th><th>Sessions</th><th>Last activity</th><th>Status</th><th>Form &amp; voice</th><th>Board</th><th>User dashboard</th></tr></thead>
+            <tbody>{participants.map((person) => {
+              const historyUrl = url({ user: person.participant_id });
+              const destination = person.session_count > 1 ? historyUrl : "/session/" + person.latest_session_id;
+              return (
+                <tr key={person.participant_id}>
+                  <td><Link className="record-link identity" href={destination}>
+                    <b aria-hidden="true">{(person.user_name || person.email).slice(0, 2).toUpperCase()}</b>
+                    <span>{person.user_name || person.email}{person.user_name && <small>{person.email}</small>}</span>
+                  </Link></td>
+                  <td data-label="Sessions"><Link className="count-link" aria-label={"Open sessions for " + person.email} href={destination}>{person.session_count}<ChevronRight size={14} /></Link></td>
+                  <td data-label="Last activity">{timestamp(person.updated_at)}</td>
+                  <td data-label="Status">{tag(participantStatus(person.latest_status, person.has_messages), participantStatuses)}</td>
+                  <td data-label="Form & voice"><div className="progress-pair">
+                    <span>Form · {formBadge(person.latest_questionnaire_progress as Record<string, string> | null)}</span>
+                    <span>Voice · {voiceBadge(person.latest_status, person.latest_drop_off_reason)}</span>
+                  </div></td>
+                  <td data-label="Board">{person.public_board_count > 1 || (person.public_board_count === 1 && person.latest_board_status !== "public")
+                    ? <Link className="quiet-link" href={historyUrl}>{person.public_board_count} {person.public_board_count === 1 ? "board" : "boards"}</Link>
+                    : boardCell(person.latest_board_status)}</td>
+                  <td data-label="User dashboard">{coachCell(person.latest_coach_url)}</td>
+                </tr>
+              );
+            })}</tbody>
+          </table>
+        ) : <p className="empty">{q ? "No name or email matches your search." : "No participants yet."}</p>}
+        {!showHistory && (page > 1 || count > page * pageSize) && (
           <nav className="pagination" aria-label="Results pages">
-            {page > 1 && (
-              <Link href={url({ page: String(page - 1) }) + "#results"}>Previous</Link>
-            )}
-            <span>Page {page}</span>
-            {(count ?? 0) > page * pageSize && (
-              <Link href={url({ page: String(page + 1) }) + "#results"}>Next</Link>
-            )}
+            {page > 1 && <Link href={url({ page: String(page - 1) })}>Previous</Link>}
+            <span>Page {page} of {Math.max(1, Math.ceil(count / pageSize))}</span>
+            {count > page * pageSize && <Link href={url({ page: String(page + 1) })}>Next</Link>}
           </nav>
         )}
       </section>
