@@ -76,13 +76,18 @@ export async function POST(request: Request) {
     let sent = 0;
     for (const lead of claimed) {
       try {
-        const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+        // Brevo's authorised-IP allowlist can't be disabled and Vercel's outbound IP changes
+        // dynamically, so route through the VPS's one static IP (BREVO_API_BASE) rather than
+        // calling api.brevo.com directly whenever that's configured.
+        const apiBase = process.env.BREVO_API_BASE || "https://api.brevo.com";
+        const usingProxy = Boolean(process.env.BREVO_API_BASE);
+        const sendHeaders: Record<string, string> = { "content-type": "application/json", accept: "application/json" };
+        if (usingProxy) sendHeaders.authorization = `Bearer ${process.env.CRON_SECRET || ""}`;
+        else sendHeaders["api-key"] = process.env.BREVO_API_KEY || "";
+        const sendPath = usingProxy ? "/api/brevo-proxy/v3/smtp/email" : "/v3/smtp/email";
+        const response = await fetch(`${apiBase}${sendPath}`, {
           method: "POST",
-          headers: {
-            "content-type": "application/json",
-            accept: "application/json",
-            "api-key": process.env.BREVO_API_KEY || "",
-          },
+          headers: sendHeaders,
           body: JSON.stringify({
             templateId: campaign.brevo_template_id,
             to: [{ email: lead.email, ...(lead.name ? { name: lead.name } : {}) }],

@@ -17,10 +17,16 @@ function authorized(request: Request) {
 export async function POST(request: Request) {
   if (!authorized(request)) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
-  const response = await fetch(
-    "https://api.brevo.com/v3/smtp/statistics/aggregatedReport?tag=brevo_outreach",
-    { headers: { accept: "application/json", "api-key": process.env.BREVO_API_KEY || "" } },
-  );
+  // Brevo's authorised-IP allowlist can't be disabled and Vercel's outbound IP changes
+  // dynamically, so route through the VPS's one static IP (BREVO_API_BASE) rather than
+  // calling api.brevo.com directly whenever that's configured.
+  const apiBase = process.env.BREVO_API_BASE || "https://api.brevo.com";
+  const usingProxy = Boolean(process.env.BREVO_API_BASE);
+  const headers: Record<string, string> = { accept: "application/json" };
+  if (usingProxy) headers.authorization = `Bearer ${process.env.CRON_SECRET || ""}`;
+  else headers["api-key"] = process.env.BREVO_API_KEY || "";
+  const path = usingProxy ? "/api/brevo-proxy/v3/smtp/statistics/aggregatedReport" : "/v3/smtp/statistics/aggregatedReport";
+  const response = await fetch(`${apiBase}${path}?tag=brevo_outreach`, { headers });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
     return Response.json({ error: body?.message || `Brevo ${response.status}` }, { status: 502 });
