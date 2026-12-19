@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
-import { currentAdmin, database } from "../../../lib/server";
+import { currentAdmin, database, hiddenParticipant } from "../../../lib/server";
 import { getAdminDashboardData } from "./admin-actions";
 import AdminEditPanel from "./admin-edit-panel";
 import BoardImage from "./board-image";
@@ -25,6 +25,11 @@ export default async function SessionPage({
     .maybeSingle();
   if (error) throw new Error("Could not load session");
   if (!session) notFound();
+  const participant = session.participant as unknown as {
+    id: string;
+    email: string;
+  };
+  if (hiddenParticipant(participant.email)) notFound();
   const messages = [];
   for (let offset = 0; ; offset += 500) {
     const result = await db
@@ -37,10 +42,6 @@ export default async function SessionPage({
     messages.push(...result.data);
     if (result.data.length < 500) break;
   }
-  const participant = session.participant as unknown as {
-    id: string;
-    email: string;
-  };
   const adminSnapshot = await getAdminDashboardData(id).catch(() => null);
   const answers = Object.entries(
     session.questionnaire as Record<string, unknown>,

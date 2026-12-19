@@ -1,3 +1,5 @@
+import Image from "next/image";
+import converseLogo from "./logo.png";
 import Link from "next/link";
 import { Suspense } from "react";
 import { z } from "zod";
@@ -9,16 +11,15 @@ import {
   LayoutGrid,
   LogOut,
   Search,
-  Sparkles,
   Users,
-  Waypoints,
 } from "lucide-react";
 import { login, logout } from "./actions";
-import TabStatus from "./tab-status";
+import SessionDialog from "./session-dialog";
 import PasswordField from "./password-field";
 import SubmitButton from "./submit-button";
 import {
   currentAdmin,
+  hiddenParticipant,
   dashboardAdminEmail,
   database,
   type Agent,
@@ -26,11 +27,6 @@ import {
 
 export const dynamic = "force-dynamic";
 type Query = Record<string, string | string[] | undefined>;
-const labels: Record<Agent, string> = {
-  "speech-to-speech": "Speech to Speech Agent",
-  staging: "Staging",
-  "stt-tts": "STT-TTS Agent",
-};
 const participantStatuses = {
   not_started: "Not Started",
   pending: "Pending",
@@ -69,10 +65,17 @@ const displayDate = new Intl.DateTimeFormat("en-IN", {
 function brand() {
   return (
     <div className="brand">
-      <span className="brandmark">
-        <Sparkles size={20} />
+      {/* Center the original square PNG on its visible wordmark. */}
+      <span style={{ width: "clamp(100px, 32vw, 150px)", aspectRatio: "300 / 82", overflow: "hidden", display: "flex", alignItems: "center", flexShrink: 0 }}>
+        <Image
+          src={converseLogo}
+          alt="Converse AI"
+          unoptimized
+          loading="eager"
+          style={{ width: "100%", height: "auto" }}
+        />
       </span>
-      <span>
+      <span style={{ borderLeft: "1px solid var(--line)", paddingLeft: "0.75rem" }}>
         Manifest <em>2027</em>
         <small>Agent dashboard</small>
       </span>
@@ -124,8 +127,7 @@ export default async function Page({
     );
   }
 
-  const agent: Agent =
-    query.agent === "stt-tts" ? "stt-tts" : query.agent === "staging" ? "staging" : "speech-to-speech";
+  const agent: Agent = "speech-to-speech";
   return (
     <>
       <header className="topbar">
@@ -141,47 +143,16 @@ export default async function Page({
       <main className="frame workspace">
         <div className="headline">
           <div>
+            <span className="agent-caption"><AudioLines size={16} /> Speech to Speech Agent</span>
             <h1>Agent dashboard</h1>
             <p>Manage participants, conversations, and vision boards.</p>
           </div>
         </div>
-        <nav className="agent-tabs" aria-label="Voice agents">
-          <Link
-            aria-current={agent === "speech-to-speech" ? "page" : undefined}
-            href="/?agent=speech-to-speech"
-            prefetch
-            scroll={false}
-          >
-            <AudioLines size={18} />
-            {labels["speech-to-speech"]}
-            <TabStatus />
-          </Link>
-          <Link
-            aria-current={agent === "staging" ? "page" : undefined}
-            href="/?agent=staging"
-            prefetch
-            scroll={false}
-          >
-            <AudioLines size={18} />
-            {labels.staging}
-            <TabStatus />
-          </Link>
-          <Link
-            aria-current={agent === "stt-tts" ? "page" : undefined}
-            href="/?agent=stt-tts"
-            prefetch
-            scroll={false}
-          >
-            <Waypoints size={18} />
-            {labels["stt-tts"]}
-            <TabStatus />
-          </Link>
-        </nav>
         <Suspense
-          key={agent}
+          key={JSON.stringify([query.view, query.q, query.page])}
           fallback={
             <p className="panel empty" role="status">
-              Loading {labels[agent]}…
+              Loading dashboard…
             </p>
           }
         >
@@ -203,38 +174,87 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
     typeof query.user === "string" && z.uuid().safeParse(query.user).success
       ? query.user
       : null;
+  const view = query.view === "completed" || query.view === "boards" ? query.view : "users";
+  const title = view === "completed" ? "Completed sessions" : view === "boards" ? "Public boards" : "Participants";
   const db = database();
-  let directory = db
-    .from("agent_participant_directory")
-    .select("*", { count: "exact" })
-    .eq("agent", agent);
-  if (q)
-    directory = directory.ilike("email", `%${q.replace(/[\\%_]/g, "\\$&")}%`);
-  const [
-    { data: participants, count, error },
-    { data: summaryRows },
-    { data: userSessions },
-  ] = await Promise.all([
-    directory
+  // Filter before paging so hidden accounts never affect totals or page boundaries.
+  const directory = [];
+  const excluded: string[] = [];
+  const batch = 500;
+  for (let offset = 0; ; offset += batch) {
+    const { data, error } = await db.from("agent_participant_directory")
+      .select("participant_id,email,user_name,session_count,updated_at,latest_session_id,latest_status,has_messages,public_board_count,latest_board_status,latest_coach_url")
+      .eq("agent", agent)
       .order("updated_at", { ascending: false })
       .order("participant_id")
-      .range((page - 1) * pageSize, page * pageSize - 1),
-    db.rpc("agent_summary", { source_agent: agent }),
-    selectedUser
-      ? db
-          .from("agent_sessions")
-          .select("id,status,updated_at,board_status,board_url,coach_url,participant:participants!inner(email)")
-          .eq("agent", agent)
-          .eq("participant_id", selectedUser)
-          .order("updated_at", { ascending: false })
-      : Promise.resolve({ data: null }),
+      .range(offset, offset + batch - 1);
+    if (error) return <p role="alert" className="panel empty error">Could not load participants. Please refresh.</p>;
+    for (const person of data) {
+      if (hiddenParticipant(person.email)) excluded.push(person.participant_id);
+      else directory.push(person);
+    }
+    if (data.length < batch) break;
+  }
+  const normalize = (text: string) => text.trim().toLowerCase().replace(/\s+/g, " ");
+  const term = normalize(q);
+  const matches = directory.filter((person) =>
+    normalize(person.email).includes(term) || normalize(person.user_name || "").includes(term),
+  );
+  const byId = new Map(matches.map((person) => [person.participant_id, person] as const));
+  const selected = view === "users" && selectedUser ? byId.get(selectedUser) : undefined;
+  const start = (page - 1) * pageSize;
+  const participants = matches.slice(start, start + pageSize);
+  let completedQuery = db.from("agent_sessions").select("id", { head: true, count: "exact" })
+    .eq("agent", agent).eq("status", "completed");
+  if (excluded.length) completedQuery = completedQuery.not("participant_id", "in", "(" + excluded.join(",") + ")");
+  const [completed, history] = await Promise.all([
+    completedQuery,
+    selected ? db.from("agent_sessions")
+      .select("id,status,updated_at,board_status,coach_url")
+      .eq("agent", agent).eq("participant_id", selected.participant_id)
+      .order("updated_at", { ascending: false }) : Promise.resolve({ data: [], error: null }),
   ]);
-  const summary = summaryRows?.[0] || { total: 0, completed: 0, public_boards: 0 };
-  const total = { count: summary.total };
-  const completed = { count: summary.completed };
-  const boards = { count: summary.public_boards };
+  const userSessions = history.data;
+  const boardCount = directory.reduce((sum, person) => sum + Number(person.public_board_count), 0);
+  const activity: Array<{
+    id: string;
+    person: { user_name: string | null; email: string };
+    updated_at: string;
+    status: string;
+    board_status: string | null;
+    coach_url: string | null;
+  }> = [];
+  let count = matches.length;
+  // Fetch the requested page directly. Very broad searches are intersected in
+  // batches to keep participant IDs out of oversized PostgREST URLs.
+  if (view !== "users" && matches.length) {
+    const broadSearch = !!term && matches.length > 60;
+    count = 0;
+    for (let offset = broadSearch ? 0 : start; ; offset += batch) {
+      let request = db.from("agent_sessions")
+        .select("id,participant_id,status,updated_at,board_status,coach_url", { count: "exact" })
+        .eq("agent", agent)
+        .order("updated_at", { ascending: false }).order("id");
+      request = view === "boards" ? request.eq("board_status", "public") : request.eq("status", "completed");
+      if (term && !broadSearch) request = request.in("participant_id", [...byId.keys()]);
+      else if (excluded.length) request = request.not("participant_id", "in", "(" + excluded.join(",") + ")");
+      const result = await request.range(offset, offset + (broadSearch ? batch : pageSize) - 1);
+      if (result.error) return <p role="alert" className="panel empty error">Could not load activity. Please refresh.</p>;
+      for (const session of result.data) {
+        const person = byId.get(session.participant_id);
+        if (!person) continue;
+        if (!broadSearch || (count >= start && count < start + pageSize)) activity.push({ ...session, person });
+        count++;
+      }
+      if (!broadSearch) {
+        count = result.count ?? count;
+        break;
+      }
+      if (result.data.length < batch) break;
+    }
+  }
   function url(values: Record<string, string>) {
-    const params = new URLSearchParams({ agent, q, page: String(page), ...values });
+    const params = new URLSearchParams({ agent, q, view, page: String(page), ...values });
     for (const [key, value] of Array.from(params))
       if (!value) params.delete(key);
     return `/?${params}`;
@@ -244,15 +264,17 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
     <>
       <section className="metrics" aria-label="Agent activity">
         {[
-          { label: "Users", value: total.count, icon: Users },
+          { id: "users", label: "Users", value: directory.length, icon: Users },
           {
+            id: "completed",
             label: "Completed sessions",
             value: completed.count,
             icon: CircleCheck,
           },
-          { label: "Public boards", value: boards.count, icon: LayoutGrid },
-        ].map(({ label, value, icon: Icon }) => (
-          <article className="metric" key={label}>
+          { id: "boards", label: "Public boards", value: boardCount, icon: LayoutGrid },
+        ].map(({ id, label, value, icon: Icon }) => (
+          <Link key={id} className="metric" href={url({ view: id, page: "1" }) + "#results"}
+            aria-current={view === id ? "page" : undefined} prefetch={false}>
             <span className="metric-icon">
               <Icon size={20} />
             </span>
@@ -260,29 +282,27 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
               <p>{label}</p>
               <strong>{value ?? "—"}</strong>
             </div>
-          </article>
+          </Link>
         ))}
       </section>
-      {selectedUser && (
-        <section className="panel padded" id="sessions">
+      {selected && (
+        <SessionDialog key={selected.participant_id} returnTo={url({})}>
           <div className="panel-head">
             <div>
-              <h2>
+              <h2 id="sessions-title">
                 Sessions
-                {userSessions?.[0]
-                  ? ` for ${(userSessions[0].participant as unknown as { email: string }).email}`
-                  : ""}
+                {" for " + selected.email}
               </h2>
-              <p>{userSessions?.length ?? 0} session(s) for this user</p>
+              <p>{userSessions?.length ?? 0} {userSessions?.length === 1 ? "session" : "sessions"}</p>
             </div>
           </div>
-          {userSessions?.length ? (
+          {history.error ? <p className="empty error">Could not load sessions.</p> : userSessions?.length ? (
             <ul className="session-list">
               {userSessions.map((s) => (
                 <li key={s.id} className="session-row">
-                  <Link className="quiet-link" href={`/session/${s.id}`}>
-                    {displayDate.format(new Date(s.updated_at))} —{" "}
-                    {s.status === "active" ? "In progress" : s.status}
+                  <Link className="session-date" href={`/session/${s.id}`}>
+                    {displayDate.format(new Date(s.updated_at))}
+                    <span>{s.status === "active" ? "In progress" : s.status}</span>
                   </Link>
                   {boardCell(s.board_status)}
                   {coachCell(s.coach_url)}
@@ -292,34 +312,48 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
           ) : (
             <p className="empty">No sessions found for this user.</p>
           )}
-        </section>
+        </SessionDialog>
       )}
-      <section className="panel">
+      <section className="panel results-panel" id="results">
         <div className="panel-head">
           <div>
-            <h2>Participants</h2>
-            <p>{count ?? 0} matching users</p>
+            <h2>{title}</h2>
+            <p>{count} {view === "users" ? "users" : view === "boards" ? "boards" : "sessions"}{q && <> matching “{q}”</>}</p>
           </div>
-          <form className="filters">
+          <form className="filters" method="get" action="/#results" key={q}>
+            <input type="hidden" name="view" value={view} />
             <input type="hidden" name="agent" value={agent} />
             <label className="search">
               <Search size={17} />
               <input
                 name="q"
                 type="search"
-                aria-label="Search email"
-                placeholder="Search by email"
+                aria-label="Search by name or email"
+                placeholder="Search by name or email"
                 defaultValue={q}
               />
             </label>
-            <SubmitButton className="primary">Search</SubmitButton>
+            <button type="submit" className="primary">Search</button>
+            {q && <Link className="quiet-link" href={url({ q: "", page: "1" }) + "#results"}>Clear</Link>}
           </form>
         </div>
-        {error ? (
-          <p className="empty error">
-            The participant directory could not be loaded.
-          </p>
-        ) : participants?.length ? (
+        {view !== "users" ? (
+          activity.length ? (
+            <ul className="session-list">
+              {activity.map((s) => (
+                <li key={s.id} className="session-row">
+                  <Link className="session-date" href={`/session/${s.id}`}>
+                    {s.person.user_name || s.person.email}
+                    {s.person.user_name && <span>{s.person.email}</span>}
+                    <span>{displayDate.format(new Date(s.updated_at))} · {s.status}</span>
+                  </Link>
+                  {boardCell(s.board_status)}
+                  {coachCell(s.coach_url)}
+                </li>
+              ))}
+            </ul>
+          ) : <p className="empty">{q ? "No matches for this search." : "No activity yet."}</p>
+        ) : participants.length ? (
           <div className="table-scroll">
             <table>
               <thead>
@@ -349,16 +383,16 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
                     </td>
                     <td>{person.user_name || "—"}</td>
                     <td>
-                      {person.session_count > 1 ? (
-                        <Link
-                          className="quiet-link"
-                          href={`${url({ user: person.participant_id })}#sessions`}
-                        >
-                          {person.session_count}
-                        </Link>
-                      ) : (
-                        person.session_count
-                      )}
+                      <Link
+                        className="session-count"
+                        aria-label={`Open sessions for ${person.email}`}
+                        scroll={false}
+                        href={person.session_count > 1
+                          ? url({ user: person.participant_id })
+                          : `/session/${person.latest_session_id}`}
+                      >
+                        {person.session_count}
+                      </Link>
                     </td>
                     <td>{displayDate.format(new Date(person.updated_at))}</td>
                     <td>
@@ -375,7 +409,8 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
                       (person.public_board_count === 1 && person.latest_board_status !== "public") ? (
                         <Link
                           className="quiet-link"
-                          href={`${url({ user: person.participant_id })}#sessions`}
+                          scroll={false}
+                          href={url({ user: person.participant_id })}
                         >
                           {person.public_board_count} board
                           {person.public_board_count > 1 ? "s" : ""}
@@ -388,13 +423,14 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
                     <td>
                       <Link
                         className="quiet-link"
+                        scroll={person.session_count <= 1}
                         href={
                           person.session_count > 1
-                            ? `${url({ user: person.participant_id })}#sessions`
+                            ? url({ user: person.participant_id })
                             : `/session/${person.latest_session_id}`
                         }
                       >
-                        Open session
+                        {person.session_count > 1 ? "View sessions" : "Open session"}
                       </Link>
                     </td>
                   </tr>
@@ -407,19 +443,19 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
             <Activity size={23} />
             <p>
               {q
-                ? "No email matches your search."
+                ? "No name or email matches your search."
                 : "No users have been captured for this agent yet."}
             </p>
           </div>
         )}
         {(page > 1 || (count ?? 0) > page * pageSize) && (
-          <nav className="pagination" aria-label="Participant pages">
+          <nav className="pagination" aria-label="Results pages">
             {page > 1 && (
-              <Link href={url({ page: String(page - 1) })}>Previous</Link>
+              <Link href={url({ page: String(page - 1) }) + "#results"}>Previous</Link>
             )}
             <span>Page {page}</span>
             {(count ?? 0) > page * pageSize && (
-              <Link href={url({ page: String(page + 1) })}>Next</Link>
+              <Link href={url({ page: String(page + 1) }) + "#results"}>Next</Link>
             )}
           </nav>
         )}

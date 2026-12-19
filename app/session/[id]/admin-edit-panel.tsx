@@ -64,7 +64,7 @@ export default function AdminEditPanel({
 
   if (!snapshot) {
     return (
-      <section className="panel padded">
+      <section className="panel padded admin-edit">
         <h2>Admin edit (this session only)</h2>
         <p className="modal-sub">
           Could not load this user&apos;s current board/practice/recommendation state — the
@@ -78,124 +78,114 @@ export default function AdminEditPanel({
   const recoItems = snapshot.board_data.recommendations || [];
 
   return (
-    <section className="panel padded">
+    <section className="panel padded admin-edit">
       <h2>Admin edit (this session only)</h2>
       <p className="modal-sub">
-        Changes here are saved for this user and session and show up on their own dashboard
-        the next time they load it — they are not notified.
+        Changes appear on this user’s dashboard the next time they open it. No notification is sent.
       </p>
 
-      {/* EDIT / REPLACE — these two change something that already exists on the board. */}
-      <div className="admin-edit-group">
-        <h3>Edit the board affirmation text</h3>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          run("Affirmation override", () =>
+            overrideBoardAffirmation(sessionId, affirmation),
+          );
+        }}
+      >
+        <h3><label style={{ fontSize: "inherit" }} htmlFor="affirmationOverride">Edit board affirmation</label></h3>
         <p className="modal-sub">
           {snapshot.has_affirmation_override
-            ? "Currently showing an admin-written override (below). Save to change it again, or clear it to fall back to the original."
-            : "Currently showing the original Hero-written affirmation. Saving here replaces it with your text."}
+            ? "Currently showing an admin-written override (pre-filled below)."
+            : "Currently showing the original Hero-written affirmation (pre-filled below)."}
         </p>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            run("Affirmation override", () =>
-              overrideBoardAffirmation(sessionId, affirmation),
-            );
-          }}
-        >
-          <label htmlFor="affirmationOverride">New affirmation text</label>
-          <textarea
-            id="affirmationOverride"
-            className="field-textarea"
-            rows={2}
-            maxLength={400}
-            value={affirmation}
-            onChange={(event) => setAffirmation(event.currentTarget.value)}
-            placeholder="Replacement affirmation text shown on the board…"
-          />
-          <div className="modal-actions">
-            <button className="btn-call" type="submit" disabled={pending || !affirmation.trim()}>
-              Save (replaces current affirmation)
+        <textarea
+          id="affirmationOverride"
+          className="field-textarea"
+          rows={2}
+          maxLength={400}
+          value={affirmation}
+          onChange={(event) => setAffirmation(event.currentTarget.value)}
+          placeholder="Replacement affirmation text shown on the board…"
+        />
+        <div className="modal-actions">
+          <button className="btn-call" type="submit" disabled={pending || !affirmation.trim()}>
+            Save (replaces current affirmation)
+          </button>
+          {snapshot.has_affirmation_override && (
+            <button
+              className="btn-ghost"
+              type="button"
+              disabled={pending}
+              onClick={() =>
+                run("Clear override", () => clearBoardOverride(sessionId), () => setAffirmation(""))
+              }
+            >
+              Clear override (restore original)
             </button>
-            {snapshot.has_affirmation_override && (
-              <button
-                className="btn-ghost"
-                type="button"
-                disabled={pending}
-                onClick={() =>
-                  run("Clear override", () => clearBoardOverride(sessionId), () => setAffirmation(""))
-                }
-              >
-                Clear override (restore original)
-              </button>
-            )}
-          </div>
-        </form>
-      </div>
+          )}
+        </div>
+      </form>
 
-      <div className="admin-edit-group">
-        <h3>Replace the board image</h3>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!pngFile) return;
+          run(
+            "Board image replacement",
+            () => overrideBoardPng(sessionId, pngFile),
+            () => {
+              setPngFile(null);
+              if (pngInputRef.current) pngInputRef.current.value = "";
+            },
+          );
+        }}
+      >
+        <h3><label style={{ fontSize: "inherit" }} htmlFor="boardPngUpload">Replace board image (PNG)</label></h3>
         <p className="modal-sub">
           {snapshot.has_image_override
-            ? "Currently showing an admin-uploaded image. Uploading a new PNG replaces it again."
-            : "Currently showing the auto-generated board image. Uploading a PNG replaces it entirely."}
+            ? "Currently showing an admin-uploaded image."
+            : "Currently showing the auto-generated board image."}
         </p>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!pngFile) return;
-            run(
-              "Board image replacement",
-              () => overrideBoardPng(sessionId, pngFile),
-              () => {
-                setPngFile(null);
-                if (pngInputRef.current) pngInputRef.current.value = "";
-              },
-            );
-          }}
-        >
-          <label htmlFor="boardPngUpload">Upload PNG to replace current image</label>
-          <input
-            id="boardPngUpload"
-            ref={pngInputRef}
-            type="file"
-            accept="image/png"
-            onChange={(event) => setPngFile(event.currentTarget.files?.[0] || null)}
-          />
-          <div className="modal-actions">
-            <button className="btn-call" type="submit" disabled={pending || !pngFile}>
-              Upload (replaces current image)
-            </button>
-          </div>
-        </form>
-      </div>
+        <input
+          id="boardPngUpload"
+          ref={pngInputRef}
+          type="file"
+          accept="image/png"
+          onChange={(event) => setPngFile(event.currentTarget.files?.[0] || null)}
+        />
+        <div className="modal-actions">
+          <button className="btn-call" type="submit" disabled={pending || !pngFile}>
+            Upload (replaces current image)
+          </button>
+        </div>
+      </form>
 
-      {/* EDIT — every other piece of board text besides the affirmation. Saved together as one
-          "board_data" override, same mechanism as the affirmation above. */}
-      <div className="admin-edit-group">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          run("Vision board content", () =>
+            overrideBoardContent(sessionId, {
+              characterName,
+              movieScene,
+              groundingStory,
+              mantra,
+              ritual,
+              gift,
+              iamLines,
+              lettingGo,
+              dynamicSections,
+            }),
+          );
+        }}
+      >
         <h3>Edit vision board content</h3>
         <p className="modal-sub">
-          Fields below are pre-filled with what&apos;s currently on this user&apos;s board. Change
-          what you need and hit Save once — it replaces all of these on the board together.
-          Leave a field as-is to keep its current value.
+          Everything below is pre-filled with what&apos;s currently on this user&apos;s board.
+          Change what you need and Save once — it replaces all of these together. Leave a field
+          as-is to keep its current value.
         </p>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            run("Vision board content", () =>
-              overrideBoardContent(sessionId, {
-                characterName,
-                movieScene,
-                groundingStory,
-                mantra,
-                ritual,
-                gift,
-                iamLines,
-                lettingGo,
-                dynamicSections,
-              }),
-            );
-          }}
-        >
-          <label htmlFor="adminCharacterName">Character name (who they&apos;re becoming)</label>
+        <label htmlFor="adminCharacterName">
+          Character name (who they&apos;re becoming)
           <input
             id="adminCharacterName"
             className="field-textarea"
@@ -204,8 +194,9 @@ export default function AdminEditPanel({
             placeholder="e.g. The Grounded Builder"
             maxLength={120}
           />
-
-          <label htmlFor="adminMovieScene">Vision scene (shown as the "My Vision" card)</label>
+        </label>
+        <label htmlFor="adminMovieScene">
+          Vision scene (shown as the &quot;My Vision&quot; card)
           <textarea
             id="adminMovieScene"
             className="field-textarea"
@@ -214,8 +205,9 @@ export default function AdminEditPanel({
             value={movieScene}
             onChange={(event) => setMovieScene(event.currentTarget.value)}
           />
-
-          <label htmlFor="adminGroundingStory">Grounding story</label>
+        </label>
+        <label htmlFor="adminGroundingStory">
+          Grounding story
           <textarea
             id="adminGroundingStory"
             className="field-textarea"
@@ -224,8 +216,9 @@ export default function AdminEditPanel({
             value={groundingStory}
             onChange={(event) => setGroundingStory(event.currentTarget.value)}
           />
-
-          <label htmlFor="adminMantra">Mantra (short, 3-6 words)</label>
+        </label>
+        <label htmlFor="adminMantra">
+          Mantra (short, 3-6 words)
           <input
             id="adminMantra"
             className="field-textarea"
@@ -233,8 +226,9 @@ export default function AdminEditPanel({
             onChange={(event) => setMantra(event.currentTarget.value)}
             maxLength={80}
           />
-
-          <label htmlFor="adminRitual">Daily ritual</label>
+        </label>
+        <label htmlFor="adminRitual">
+          Daily ritual
           <input
             id="adminRitual"
             className="field-textarea"
@@ -242,8 +236,9 @@ export default function AdminEditPanel({
             onChange={(event) => setRitual(event.currentTarget.value)}
             maxLength={200}
           />
-
-          <label htmlFor="adminGift">Gift (what the past year gave them)</label>
+        </label>
+        <label htmlFor="adminGift">
+          Gift (what the past year gave them)
           <input
             id="adminGift"
             className="field-textarea"
@@ -251,8 +246,10 @@ export default function AdminEditPanel({
             onChange={(event) => setGift(event.currentTarget.value)}
             maxLength={200}
           />
+        </label>
 
-          <label>I AM lines (up to 6)</label>
+        <div className="list-field">
+          <span className="list-field-label">I AM lines (up to 6)</span>
           {iamLines.map((line, index) => (
             <div className="list-row" key={index}>
               <input
@@ -276,16 +273,14 @@ export default function AdminEditPanel({
             </div>
           ))}
           {iamLines.length < 6 && (
-            <button
-              className="btn-ghost small"
-              type="button"
-              onClick={() => setIamLines([...iamLines, ""])}
-            >
+            <button className="btn-ghost small" type="button" onClick={() => setIamLines([...iamLines, ""])}>
               Add another I AM line
             </button>
           )}
+        </div>
 
-          <label>Letting go (up to 5 short phrases)</label>
+        <div className="list-field">
+          <span className="list-field-label">Letting go (up to 5 short phrases)</span>
           {lettingGo.map((item, index) => (
             <div className="list-row" key={index}>
               <input
@@ -309,16 +304,14 @@ export default function AdminEditPanel({
             </div>
           ))}
           {lettingGo.length < 5 && (
-            <button
-              className="btn-ghost small"
-              type="button"
-              onClick={() => setLettingGo([...lettingGo, ""])}
-            >
+            <button className="btn-ghost small" type="button" onClick={() => setLettingGo([...lettingGo, ""])}>
               Add another phrase
             </button>
           )}
+        </div>
 
-          <label>Board cards (heading + content, shown in the sticky-note ring)</label>
+        <div className="list-field">
+          <span className="list-field-label">Board cards (heading + content, shown in the sticky-note ring)</span>
           {dynamicSections.map((section, index) => (
             <div className="list-row stacked" key={index}>
               <input
@@ -360,20 +353,29 @@ export default function AdminEditPanel({
           >
             Add another card
           </button>
+        </div>
 
-          <div className="modal-actions">
-            <button className="btn-call" type="submit" disabled={pending}>
-              Save vision board content (replaces all of the above together)
-            </button>
-          </div>
-        </form>
-      </div>
+        <div className="modal-actions">
+          <button className="btn-call" type="submit" disabled={pending}>
+            Save vision board content (replaces all of the above together)
+          </button>
+        </div>
+      </form>
 
-      {/* ADD / DELETE — daily practice: list what exists, remove any item, add a new one. */}
-      <div className="admin-edit-group">
+      <form
+        className="practice-fields"
+        onSubmit={(event) => {
+          event.preventDefault();
+          run(
+            "Daily practice item",
+            () => addAdminPractice(sessionId, practiceTitle, practiceDuration),
+            () => setPracticeTitle(""),
+          );
+        }}
+      >
         <h3>Daily practice</h3>
         {practiceItems.length ? (
-          <ul className="admin-item-list">
+          <ul className="item-list">
             {practiceItems.map((item) => (
               <li key={item.id}>
                 <span>
@@ -384,11 +386,9 @@ export default function AdminEditPanel({
                   className="btn-ghost small"
                   type="button"
                   disabled={pending}
-                  onClick={() =>
-                    run("Practice item removed", () => deleteAdminPractice(sessionId, item.id))
-                  }
+                  onClick={() => run("Practice item removed", () => deleteAdminPractice(sessionId, item.id))}
                 >
-                  Delete this item
+                  Delete
                 </button>
               </li>
             ))}
@@ -396,17 +396,8 @@ export default function AdminEditPanel({
         ) : (
           <p className="modal-sub">No practice items currently showing for this user.</p>
         )}
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            run(
-              "Daily practice item",
-              () => addAdminPractice(sessionId, practiceTitle, practiceDuration),
-              () => setPracticeTitle(""),
-            );
-          }}
-        >
-          <label htmlFor="adminPracticeTitle">Add a new practice item</label>
+        <label>
+          Practice title
           <input
             id="adminPracticeTitle"
             className="field-textarea"
@@ -415,6 +406,9 @@ export default function AdminEditPanel({
             placeholder="Practice title"
             maxLength={140}
           />
+        </label>
+        <label>
+          Duration
           <input
             className="field-textarea"
             value={practiceDuration}
@@ -422,18 +416,31 @@ export default function AdminEditPanel({
             placeholder="Duration (e.g. 5 min)"
             maxLength={24}
           />
-          <div className="modal-actions">
-            <button className="btn-call" type="submit" disabled={pending || !practiceTitle.trim()}>
-              Add (does not remove existing items)
-            </button>
-          </div>
-        </form>
-      </div>
+        </label>
+        <div className="modal-actions">
+          <button className="btn-call" type="submit" disabled={pending || !practiceTitle.trim()}>
+            Add new item (does not remove existing items)
+          </button>
+        </div>
+      </form>
 
-      <div className="admin-edit-group">
-        <h3>Recommendations</h3>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          run(
+            "Recommendation",
+            () => addAdminRecommendation(sessionId, recoTitle, recoUrl, recoWhy),
+            () => {
+              setRecoTitle("");
+              setRecoUrl("");
+              setRecoWhy("");
+            },
+          );
+        }}
+      >
+        <h3>Recommendation</h3>
         {recoItems.length ? (
-          <ul className="admin-item-list">
+          <ul className="item-list">
             {recoItems.map((item) => (
               <li key={item.reco_key}>
                 <span>
@@ -445,12 +452,10 @@ export default function AdminEditPanel({
                   type="button"
                   disabled={pending}
                   onClick={() =>
-                    run("Recommendation removed", () =>
-                      deleteAdminRecommendation(sessionId, item.reco_key),
-                    )
+                    run("Recommendation removed", () => deleteAdminRecommendation(sessionId, item.reco_key))
                   }
                 >
-                  Delete this item
+                  Delete
                 </button>
               </li>
             ))}
@@ -458,21 +463,8 @@ export default function AdminEditPanel({
         ) : (
           <p className="modal-sub">No recommendations currently showing for this user.</p>
         )}
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            run(
-              "Recommendation",
-              () => addAdminRecommendation(sessionId, recoTitle, recoUrl, recoWhy),
-              () => {
-                setRecoTitle("");
-                setRecoUrl("");
-                setRecoWhy("");
-              },
-            );
-          }}
-        >
-          <label htmlFor="adminRecoTitle">Add a new recommendation</label>
+        <label>
+          Title
           <input
             id="adminRecoTitle"
             className="field-textarea"
@@ -481,6 +473,9 @@ export default function AdminEditPanel({
             placeholder="Title"
             maxLength={140}
           />
+        </label>
+        <label>
+          Link
           <input
             className="field-textarea"
             value={recoUrl}
@@ -488,6 +483,9 @@ export default function AdminEditPanel({
             placeholder="Link (https://…)"
             maxLength={2000}
           />
+        </label>
+        <label>
+          Why it fits (optional)
           <input
             className="field-textarea"
             value={recoWhy}
@@ -495,17 +493,17 @@ export default function AdminEditPanel({
             placeholder="Why it fits (optional)"
             maxLength={240}
           />
-          <div className="modal-actions">
-            <button
-              className="btn-call"
-              type="submit"
-              disabled={pending || !recoTitle.trim() || !recoUrl.trim()}
-            >
-              Add (does not remove existing items)
-            </button>
-          </div>
-        </form>
-      </div>
+        </label>
+        <div className="modal-actions">
+          <button
+            className="btn-call"
+            type="submit"
+            disabled={pending || !recoTitle.trim() || !recoUrl.trim()}
+          >
+            Add new item (does not remove existing items)
+          </button>
+        </div>
+      </form>
 
       {message && <p role="status">{message}</p>}
     </section>
