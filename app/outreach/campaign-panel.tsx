@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { CAMPAIGN_TIMEZONES, createCampaign, importLeads, setCampaignStatus } from "./actions";
+import { createCampaign, importLeads, setCampaignStatus } from "./actions";
+import { CAMPAIGN_TIMEZONES } from "./constants";
 
 const TIMEZONE_LABELS: Record<(typeof CAMPAIGN_TIMEZONES)[number], string> = {
   "America/New_York": "US Eastern (New York)",

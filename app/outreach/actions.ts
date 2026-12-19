@@ -3,22 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { currentAdmin, database } from "../../lib/server";
+import { CAMPAIGN_TIMEZONES } from "./constants";
 
 async function requireAdmin() {
   if (!(await currentAdmin())) throw new Error("Unauthorized");
 }
-
-// Matches the options in CampaignPanel's timezone <select> — each campaign's CSV sends
-// within its own local 8 AM-12 PM window, so this is intentionally not just US zones.
-export const CAMPAIGN_TIMEZONES = [
-  "America/New_York",
-  "America/Los_Angeles",
-  "Europe/London",
-  "Asia/Dubai",
-  "Asia/Kolkata",
-  "Australia/Sydney",
-  "Asia/Singapore",
-] as const;
 
 const rowSchema = z.object({
   email: z.email().max(254).transform((value) => value.toLowerCase().trim()),
