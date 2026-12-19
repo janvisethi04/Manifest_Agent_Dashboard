@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import Link from "next/link";
-import { boardBadge, emailLifecycle, questionnaireBadge, siteStage, voiceBadge, type OutreachLead } from "./lead-status";
+import { boardBadge, emailLifecycle, leadDisplayName, questionnaireBadge, siteStage, voiceBadge, type OutreachLead } from "./lead-status";
 
 export type { OutreachLead };
 
@@ -39,6 +39,7 @@ export default function OutreachTable({ rows }: { rows: OutreachLead[] }) {
         <thead>
           <tr>
             <th>Email</th>
+            <th>Name</th>
             <th>Email Lifecycle</th>
             <th>Site</th>
             <th>Questionnaire</th>
@@ -57,18 +58,14 @@ export default function OutreachTable({ rows }: { rows: OutreachLead[] }) {
               <Fragment key={lead.id}>
                 {showHeader && (
                   <tr key={`${key.label}-header`} className="group-header-row">
-                    <td colSpan={8} className="group-header">
+                    <td colSpan={9} className="group-header">
                       {key.day === "~Not sent yet" ? "Not sent yet" : `${key.day} · ${key.country} · ${key.time}`}
                     </td>
                   </tr>
                 )}
                 <tr>
-                  <td>
-                    <span className="person">
-                      <span>{lead.email}</span>
-                      {lead.name && <span>{lead.name}</span>}
-                    </span>
-                  </td>
+                  <td>{lead.email}</td>
+                  <td>{leadDisplayName(lead)}</td>
                   <td><span className={`tag ${lead.queue_status === "bounced" ? "interrupted" : lead.opened_at ? "completed" : "pending"}`}>{emailLifecycle(lead)}</span></td>
                   <td>{siteStage(lead)}</td>
                   <td>{lead.session ? questionnaireBadge(lead.session.questionnaire_progress) : "Not reached"}</td>

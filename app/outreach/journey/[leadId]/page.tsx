@@ -28,7 +28,7 @@ export default async function OutreachJourneyPage({
   if (lead.session_id) {
     const { data } = await db
       .from("agent_sessions")
-      .select("id,status,questionnaire_progress,drop_off_reason,turn_count,board_status,board_png_ready")
+      .select("id,status,questionnaire_progress,drop_off_reason,turn_count,board_status,board_png_ready,questionnaire")
       .eq("id", lead.session_id)
       .maybeSingle();
     session = data;
