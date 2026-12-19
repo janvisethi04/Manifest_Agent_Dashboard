@@ -252,6 +252,17 @@ select {
 .pagination a:hover {
   color: var(--gold);
 }
+.group-header {
+  background: #1b1522;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.5rem 0.9rem;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
 .tag {
   display: inline-block;
   background: #2a2152;

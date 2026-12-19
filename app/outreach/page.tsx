@@ -84,8 +84,10 @@ export default async function OutreachPage({
     for (const session of sessions ?? []) sessionsById.set(session.id, session);
   }
 
+  const campaignNameById = new Map((campaigns ?? []).map((c) => [c.id, c.name as string]));
   const rows: OutreachLead[] = (leads ?? []).map((lead) => ({
     ...lead,
+    campaign_name: campaignNameById.get(lead.campaign_id) ?? "Unknown campaign",
     session: lead.session_id ? sessionsById.get(lead.session_id) ?? null : null,
   }));
 
