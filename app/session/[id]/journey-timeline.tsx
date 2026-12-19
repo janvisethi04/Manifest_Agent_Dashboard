@@ -96,10 +96,14 @@ export default function JourneyTimeline({
         <h2>Stage 2 — Questionnaire</h2>
         <ol className="stage-questions">
           {QUESTION_ORDER.map((key) => {
-            const status = questionStatus(questionnaireProgress, key);
+            // The "name" answer is stored under questionnaire.user_name, not questionnaire.name
+            // (see server.py's `answers["user_name"] = effective_name`) — remap just for the
+            // fallback/display lookup, questionnaire_progress itself still uses "name".
+            const fallbackKey = key === "name" ? "user_name" : key;
+            const status = questionStatus(questionnaireProgress, key, answers, fallbackKey);
             const tagClass = status === "answered" ? "completed" : status === "skipped" ? "interrupted" : "pending";
             const label = status === "answered" ? "Answered" : status === "skipped" ? "Skipped" : "Left Here / Not Reached";
-            const value = answers[key];
+            const value = answers[fallbackKey] ?? answers[key];
             return (
               <li key={key}>
                 <strong>{QUESTION_LABELS[key] || key}</strong>
