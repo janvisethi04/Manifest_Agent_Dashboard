@@ -14,6 +14,7 @@ import {
   Waypoints,
 } from "lucide-react";
 import { login, logout } from "./actions";
+import SessionDialog from "./session-dialog";
 import TabStatus from "./tab-status";
 import PasswordField from "./password-field";
 import SubmitButton from "./submit-button";
@@ -264,25 +265,25 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
         ))}
       </section>
       {selectedUser && (
-        <section className="panel padded" id="sessions">
+        <SessionDialog key={selectedUser} returnTo={url({})}>
           <div className="panel-head">
             <div>
-              <h2>
+              <h2 id="sessions-title">
                 Sessions
                 {userSessions?.[0]
                   ? ` for ${(userSessions[0].participant as unknown as { email: string }).email}`
                   : ""}
               </h2>
-              <p>{userSessions?.length ?? 0} session(s) for this user</p>
+              <p>{userSessions?.length ?? 0} {userSessions?.length === 1 ? "session" : "sessions"}</p>
             </div>
           </div>
           {userSessions?.length ? (
             <ul className="session-list">
               {userSessions.map((s) => (
                 <li key={s.id} className="session-row">
-                  <Link className="quiet-link" href={`/session/${s.id}`}>
-                    {displayDate.format(new Date(s.updated_at))} —{" "}
-                    {s.status === "active" ? "In progress" : s.status}
+                  <Link className="session-date" href={`/session/${s.id}`}>
+                    {displayDate.format(new Date(s.updated_at))}
+                    <span>{s.status === "active" ? "In progress" : s.status}</span>
                   </Link>
                   {boardCell(s.board_status)}
                   {coachCell(s.coach_url)}
@@ -292,7 +293,7 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
           ) : (
             <p className="empty">No sessions found for this user.</p>
           )}
-        </section>
+        </SessionDialog>
       )}
       <section className="panel">
         <div className="panel-head">
@@ -349,16 +350,16 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
                     </td>
                     <td>{person.user_name || "—"}</td>
                     <td>
-                      {person.session_count > 1 ? (
-                        <Link
-                          className="quiet-link"
-                          href={`${url({ user: person.participant_id })}#sessions`}
-                        >
-                          {person.session_count}
-                        </Link>
-                      ) : (
-                        person.session_count
-                      )}
+                      <Link
+                        className="session-count"
+                        aria-label={`Open sessions for ${person.email}`}
+                        scroll={false}
+                        href={person.session_count > 1
+                          ? url({ user: person.participant_id })
+                          : `/session/${person.latest_session_id}`}
+                      >
+                        {person.session_count}
+                      </Link>
                     </td>
                     <td>{displayDate.format(new Date(person.updated_at))}</td>
                     <td>
@@ -375,7 +376,8 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
                       (person.public_board_count === 1 && person.latest_board_status !== "public") ? (
                         <Link
                           className="quiet-link"
-                          href={`${url({ user: person.participant_id })}#sessions`}
+                          scroll={false}
+                          href={url({ user: person.participant_id })}
                         >
                           {person.public_board_count} board
                           {person.public_board_count > 1 ? "s" : ""}
@@ -388,13 +390,14 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
                     <td>
                       <Link
                         className="quiet-link"
+                        scroll={person.session_count <= 1}
                         href={
                           person.session_count > 1
-                            ? `${url({ user: person.participant_id })}#sessions`
+                            ? url({ user: person.participant_id })
                             : `/session/${person.latest_session_id}`
                         }
                       >
-                        Open session
+                        {person.session_count > 1 ? "View sessions" : "Open session"}
                       </Link>
                     </td>
                   </tr>
