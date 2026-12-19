@@ -38,6 +38,10 @@ export async function POST(request: Request) {
   if (!authorized(request)) return Response.json({ error: "Unauthorized" }, { status: 401 });
   const db = database();
   const now = new Date();
+  // ?force=<campaignId> bypasses the window/interval gates for that one campaign only — used
+  // by the "Send Test Now" button in /outreach so a test campaign can be verified any time of
+  // day instead of waiting for its real 8 AM-12 PM-style window.
+  const forceCampaignId = new URL(request.url).searchParams.get("force");
   const { data: campaigns, error } = await db
     .from("outreach_campaigns")
     .select("*")
@@ -46,12 +50,13 @@ export async function POST(request: Request) {
 
   const results = [];
   for (const campaign of campaigns ?? []) {
+    const forced = campaign.id === forceCampaignId;
     const clock = campaignWallClock(campaign.timezone, now);
-    if (clock.hour24 < campaign.window_start_hour || clock.hour24 >= campaign.window_end_hour) {
+    if (!forced && (clock.hour24 < campaign.window_start_hour || clock.hour24 >= campaign.window_end_hour)) {
       results.push({ campaign: campaign.id, skipped: "outside_window" });
       continue;
     }
-    if (campaign.last_batch_at) {
+    if (!forced && campaign.last_batch_at) {
       const elapsedMs = now.getTime() - new Date(campaign.last_batch_at).getTime();
       // Hourly batches, driven by a 5-minute VPS cron: a strict 60-min threshold would let
       // tick-to-tick drift push the next fire past the hour and skip a slot, so the floor is

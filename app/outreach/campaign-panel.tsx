@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { CAMPAIGN_TIMEZONES, createCampaign, importLeads, setCampaignStatus } from "./actions";
+import { createCampaign, importLeads, sendTestNow, setCampaignStatus } from "./actions";
+import { CAMPAIGN_TIMEZONES } from "./constants";
 
 const TIMEZONE_LABELS: Record<(typeof CAMPAIGN_TIMEZONES)[number], string> = {
   "America/New_York": "US Eastern (New York)",
@@ -88,7 +89,24 @@ export default function CampaignPanel({
   const [importResult, setImportResult] = useState<string | null>(null);
   const [selectedCampaign, setSelectedCampaign] = useState(campaigns[0]?.id ?? "");
   const [pending, startTransition] = useTransition();
+  const [testResult, setTestResult] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  function runTestNow(campaignId: string) {
+    setTestResult(null);
+    startTransition(async () => {
+      try {
+        const result = await sendTestNow(campaignId);
+        setTestResult(
+          result.sent !== undefined
+            ? `Sent ${result.sent} of ${result.claimed} claimed leads.`
+            : `Skipped: ${result.skipped ?? result.error ?? "unknown reason"}.`,
+        );
+      } catch (err) {
+        setTestResult(err instanceof Error ? err.message : "Send Test Now failed.");
+      }
+    });
+  }
 
   async function handleFile(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -150,8 +168,17 @@ export default function CampaignPanel({
             ))}
           </select>
         </label>
+        <label>
+          Send window start (local hour, 0-23)
+          <input name="windowStartHour" type="number" min={0} max={23} required defaultValue={8} />
+        </label>
+        <label>
+          Send window end (local hour, 1-24)
+          <input name="windowEndHour" type="number" min={1} max={24} required defaultValue={12} />
+        </label>
         <button type="submit" className="primary">Create campaign</button>
       </form>
+      {testResult && <p className="modal-sub">{testResult}</p>}
 
       {campaigns.length > 0 && (
         <div className="table-scroll" style={{ marginTop: "1rem" }}>
@@ -187,6 +214,18 @@ export default function CampaignPanel({
                     >
                       {campaign.status === "active" ? "Pause" : "Start"}
                     </button>
+                    {campaign.status === "active" && (
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={pending}
+                        style={{ marginLeft: "0.4rem" }}
+                        onClick={() => runTestNow(campaign.id)}
+                        title="Send this campaign's next pending batch immediately, ignoring the send window/interval"
+                      >
+                        Send Test Now
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
