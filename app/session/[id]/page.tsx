@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { currentAdmin, database } from "../../../lib/server";
+import { getAdminDashboardData } from "./admin-actions";
 import AdminEditPanel from "./admin-edit-panel";
 import BoardImage from "./board-image";
 
@@ -40,6 +41,7 @@ export default async function SessionPage({
     id: string;
     email: string;
   };
+  const adminSnapshot = await getAdminDashboardData(id).catch(() => null);
   const answers = Object.entries(
     session.questionnaire as Record<string, unknown>,
   );
@@ -132,7 +134,7 @@ export default async function SessionPage({
               </>
             )}
           </section>
-          <AdminEditPanel sessionId={id} />
+          <AdminEditPanel sessionId={id} snapshot={adminSnapshot} />
         </div>
         <section className="panel padded">
           <h2>Conversation</h2>
