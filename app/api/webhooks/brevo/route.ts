@@ -7,6 +7,7 @@ const brevoEvent = z.object({
   email: z.string().optional(),
   "message-id": z.string().optional(),
   tags: z.array(z.string()).optional(),
+  link: z.string().optional(),
 });
 
 const DELIVERED = new Set(["delivered"]);
@@ -58,9 +59,15 @@ export async function POST(request: Request) {
     else if (OPENED.has(event.event)) { eventType = "opened"; update.opened_at = new Date().toISOString(); }
     else if (CLICKED.has(event.event)) {
       eventType = "click";
-      update.clicked_at = new Date().toISOString();
+      const occurredAt = new Date().toISOString();
+      update.clicked_at = occurredAt;
       // A click implies an open happened even if Brevo's own open ping was missed (MPP etc).
-      update.opened_at = update.clicked_at;
+      update.opened_at = occurredAt;
+      // Clicking through to the site counts as a visit, so Template #420 works without edits.
+      const clickedLink = typeof event.link === "string" ? event.link : "";
+      if (clickedLink.includes("manifest2027.theconverseai.com")) {
+        update.page_visited_at = occurredAt;
+      }
     }
     else if (BOUNCED.has(event.event)) { eventType = "bounce"; update.queue_status = "bounced"; }
     else if (UNSUBSCRIBED.has(event.event)) { eventType = "unsubscribed"; update.unsubscribed_at = new Date().toISOString(); }

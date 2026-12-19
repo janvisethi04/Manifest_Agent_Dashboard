@@ -49,8 +49,12 @@ export async function POST(request: Request) {
       continue;
     }
     if (campaign.last_batch_at) {
-      const elapsedMinutes = (now.getTime() - new Date(campaign.last_batch_at).getTime()) / 60_000;
-      if (elapsedMinutes < campaign.interval_minutes) {
+      const elapsedMs = now.getTime() - new Date(campaign.last_batch_at).getTime();
+      // Hourly batches, driven by a 5-minute VPS cron: a strict 60-min threshold would let
+      // tick-to-tick drift push the next fire past the hour and skip a slot, so the floor is
+      // a hair under 60 minutes.
+      const thresholdMs = 59 * 60 * 1000;
+      if (elapsedMs < thresholdMs) {
         results.push({ campaign: campaign.id, skipped: "interval_not_elapsed" });
         continue;
       }
