@@ -25,8 +25,12 @@ function authorized(request: Request) {
   return Boolean(secret) && token.length === expected.length && timingSafeEqual(token, expected);
 }
 
+// tags are always sent (see tick/route.ts) as ["brevo_outreach", campaign.id, lead.id] — both
+// the campaign id and lead id are valid UUIDs, so picking the *first* UUID-shaped tag (as this
+// used to) matched the campaign id instead and silently failed to find any lead. The lead id is
+// always last, so take the last UUID-shaped tag instead.
 function leadIdFromTags(tags: string[] | undefined) {
-  return tags?.find((tag) => z.uuid().safeParse(tag).success);
+  return [...(tags ?? [])].reverse().find((tag) => z.uuid().safeParse(tag).success);
 }
 
 export async function POST(request: Request) {
