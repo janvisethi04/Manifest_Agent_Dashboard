@@ -8,7 +8,9 @@ function authorized(request: Request) {
   return Boolean(secret) && token.length === expected.length && timingSafeEqual(token, expected);
 }
 
-function usWallClock(timezone: string, now: Date) {
+// Named campaignWallClock (not usWallClock) because campaign.timezone is per-campaign —
+// each campaign's CSV sends within its own local 8 AM-12 PM window, not just US time.
+function campaignWallClock(timezone: string, now: Date) {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: timezone,
     weekday: "long",
@@ -18,6 +20,7 @@ function usWallClock(timezone: string, now: Date) {
     hour: "2-digit",
     minute: "2-digit",
     hour12: true,
+    timeZoneName: "short",
   }).formatToParts(now);
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
   const hour24 = Number(
@@ -27,7 +30,7 @@ function usWallClock(timezone: string, now: Date) {
     hour24,
     day: get("weekday"),
     date: `${get("year")}-${get("month")}-${get("day")}`,
-    timeUs: `${get("hour")}:${get("minute")} ${get("dayPeriod")} ET`,
+    timeUs: `${get("hour")}:${get("minute")} ${get("dayPeriod")} ${get("timeZoneName")}`,
   };
 }
 
@@ -43,7 +46,7 @@ export async function POST(request: Request) {
 
   const results = [];
   for (const campaign of campaigns ?? []) {
-    const clock = usWallClock(campaign.timezone, now);
+    const clock = campaignWallClock(campaign.timezone, now);
     if (clock.hour24 < campaign.window_start_hour || clock.hour24 >= campaign.window_end_hour) {
       results.push({ campaign: campaign.id, skipped: "outside_window" });
       continue;
