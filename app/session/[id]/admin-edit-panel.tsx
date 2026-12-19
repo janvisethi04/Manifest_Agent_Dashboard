@@ -15,9 +15,11 @@ import {
 
 export default function AdminEditPanel({
   sessionId,
+  callId,
   snapshot,
 }: {
   sessionId: string;
+  callId: string;
   snapshot: AdminDashboardSnapshot | null;
 }) {
   const [pending, startTransition] = useTransition();
@@ -88,7 +90,7 @@ export default function AdminEditPanel({
         onSubmit={(event) => {
           event.preventDefault();
           run("Affirmation override", () =>
-            overrideBoardAffirmation(sessionId, affirmation),
+            overrideBoardAffirmation(sessionId, callId, affirmation),
           );
         }}
       >
@@ -117,7 +119,7 @@ export default function AdminEditPanel({
               type="button"
               disabled={pending}
               onClick={() =>
-                run("Clear override", () => clearBoardOverride(sessionId), () => setAffirmation(""))
+                run("Clear override", () => clearBoardOverride(sessionId, callId), () => setAffirmation(""))
               }
             >
               Clear override (restore original)
@@ -132,7 +134,7 @@ export default function AdminEditPanel({
           if (!pngFile) return;
           run(
             "Board image replacement",
-            () => overrideBoardPng(sessionId, pngFile),
+            () => overrideBoardPng(sessionId, callId, pngFile),
             () => {
               setPngFile(null);
               if (pngInputRef.current) pngInputRef.current.value = "";
@@ -164,7 +166,7 @@ export default function AdminEditPanel({
         onSubmit={(event) => {
           event.preventDefault();
           run("Vision board content", () =>
-            overrideBoardContent(sessionId, {
+            overrideBoardContent(sessionId, callId, {
               characterName,
               movieScene,
               groundingStory,
@@ -368,7 +370,7 @@ export default function AdminEditPanel({
           event.preventDefault();
           run(
             "Daily practice item",
-            () => addAdminPractice(sessionId, practiceTitle, practiceDuration),
+            () => addAdminPractice(sessionId, callId, practiceTitle, practiceDuration),
             () => setPracticeTitle(""),
           );
         }}
@@ -386,7 +388,7 @@ export default function AdminEditPanel({
                   className="btn-ghost small"
                   type="button"
                   disabled={pending}
-                  onClick={() => run("Practice item removed", () => deleteAdminPractice(sessionId, item.id))}
+                  onClick={() => run("Practice item removed", () => deleteAdminPractice(sessionId, callId, item.id))}
                 >
                   Delete
                 </button>
@@ -429,7 +431,7 @@ export default function AdminEditPanel({
           event.preventDefault();
           run(
             "Recommendation",
-            () => addAdminRecommendation(sessionId, recoTitle, recoUrl, recoWhy),
+            () => addAdminRecommendation(sessionId, callId, recoTitle, recoUrl, recoWhy),
             () => {
               setRecoTitle("");
               setRecoUrl("");
@@ -452,7 +454,7 @@ export default function AdminEditPanel({
                   type="button"
                   disabled={pending}
                   onClick={() =>
-                    run("Recommendation removed", () => deleteAdminRecommendation(sessionId, item.reco_key))
+                    run("Recommendation removed", () => deleteAdminRecommendation(sessionId, callId, item.reco_key))
                   }
                 >
                   Delete

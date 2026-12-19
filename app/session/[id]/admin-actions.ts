@@ -24,29 +24,32 @@ async function callAdminApi(path: string, init: RequestInit = {}) {
   return response.json().catch(() => ({}));
 }
 
-/** The Admin Dashboard only knows a user by email + the voice call's UUID (sessionId).
- * Manifest_Agent's real internal profile_id is derived from a browser cookie token
- * ("visit_" + sha256(token)) — a completely different id, so email can never be used
- * directly as profile_id. This always resolves the real one via the call_id instead. */
-async function resolveProfileId(sessionId: string): Promise<string> {
-  const data = (await callAdminApi(`/api/admin/resolve/${encodeURIComponent(sessionId)}`)) as {
+/** The Admin Dashboard's URL id is Supabase's internal agent_sessions.id (the page's own
+ * primary key) — it is NOT the voice call's UUID. Manifest_Agent only knows sessions by that
+ * real call_id (stored in Supabase as agent_sessions.external_id, generated client-side by
+ * the voice frontend), and its internal profile_id is derived from a browser cookie token
+ * ("visit_" + sha256(token)) — yet another id space, so email can never be used directly as
+ * profile_id either. This always resolves the real profile via the real call_id instead —
+ * callers must pass `callId` (external_id), never the page's `pageId`. */
+async function resolveProfileId(callId: string): Promise<string> {
+  const data = (await callAdminApi(`/api/admin/resolve/${encodeURIComponent(callId)}`)) as {
     profile_id?: string;
   };
   if (!data.profile_id) throw new Error("Could not resolve this session to a profile.");
   return data.profile_id;
 }
 
-export async function overrideBoardAffirmation(sessionId: string, affirmation: string) {
-  const profileId = await resolveProfileId(sessionId);
+export async function overrideBoardAffirmation(pageId: string, callId: string, affirmation: string) {
+  const profileId = await resolveProfileId(callId);
   const current = (await callAdminApi(
-    `/api/admin/dashboard-data/${encodeURIComponent(profileId)}?call_id=${encodeURIComponent(sessionId)}`,
+    `/api/admin/dashboard-data/${encodeURIComponent(profileId)}?call_id=${encodeURIComponent(callId)}`,
   )) as { board_data?: Record<string, unknown> };
   const board_data = { ...(current.board_data || {}), affirmation };
   await callAdminApi(`/api/admin/board/${encodeURIComponent(profileId)}`, {
     method: "PUT",
-    body: JSON.stringify({ call_id: sessionId, board_data }),
+    body: JSON.stringify({ call_id: callId, board_data }),
   });
-  revalidatePath(`/session/${sessionId}`);
+  revalidatePath(`/session/${pageId}`);
 }
 
 export type BoardContentPatch = {
@@ -67,10 +70,10 @@ export type BoardContentPatch = {
  * top-level. Getting this split wrong means a saved override silently never shows on the board.
  * character_name only renders at all when editorial.identity_confirmed is true, so this sets
  * that flag based on whether a name was actually given. */
-export async function overrideBoardContent(sessionId: string, patch: BoardContentPatch) {
-  const profileId = await resolveProfileId(sessionId);
+export async function overrideBoardContent(pageId: string, callId: string, patch: BoardContentPatch) {
+  const profileId = await resolveProfileId(callId);
   const current = (await callAdminApi(
-    `/api/admin/dashboard-data/${encodeURIComponent(profileId)}?call_id=${encodeURIComponent(sessionId)}`,
+    `/api/admin/dashboard-data/${encodeURIComponent(profileId)}?call_id=${encodeURIComponent(callId)}`,
   )) as { board_data?: Record<string, unknown> };
   const board_data: Record<string, unknown> = { ...(current.board_data || {}) };
   const editorial = { ...((board_data.editorial as Record<string, unknown>) || {}) };
@@ -89,70 +92,71 @@ export async function overrideBoardContent(sessionId: string, patch: BoardConten
   board_data.editorial = editorial;
   await callAdminApi(`/api/admin/board/${encodeURIComponent(profileId)}`, {
     method: "PUT",
-    body: JSON.stringify({ call_id: sessionId, board_data }),
+    body: JSON.stringify({ call_id: callId, board_data }),
   });
-  revalidatePath(`/session/${sessionId}`);
+  revalidatePath(`/session/${pageId}`);
 }
 
-export async function overrideBoardPng(sessionId: string, file: File) {
+export async function overrideBoardPng(pageId: string, callId: string, file: File) {
   if (file.size > 6_000_000) throw new Error("Image is too large (max 6MB).");
-  const profileId = await resolveProfileId(sessionId);
+  const profileId = await resolveProfileId(callId);
   const base64 = Buffer.from(await file.arrayBuffer()).toString("base64");
   await callAdminApi(`/api/admin/board/${encodeURIComponent(profileId)}`, {
     method: "PUT",
-    body: JSON.stringify({ call_id: sessionId, png_base64: base64 }),
+    body: JSON.stringify({ call_id: callId, png_base64: base64 }),
   });
-  revalidatePath(`/session/${sessionId}`);
+  revalidatePath(`/session/${pageId}`);
 }
 
-export async function clearBoardOverride(sessionId: string) {
-  const profileId = await resolveProfileId(sessionId);
+export async function clearBoardOverride(pageId: string, callId: string) {
+  const profileId = await resolveProfileId(callId);
   await callAdminApi(
-    `/api/admin/board/${encodeURIComponent(profileId)}?call_id=${encodeURIComponent(sessionId)}`,
+    `/api/admin/board/${encodeURIComponent(profileId)}?call_id=${encodeURIComponent(callId)}`,
     { method: "DELETE" },
   );
-  revalidatePath(`/session/${sessionId}`);
+  revalidatePath(`/session/${pageId}`);
 }
 
-export async function addAdminPractice(sessionId: string, title: string, duration: string) {
-  const profileId = await resolveProfileId(sessionId);
+export async function addAdminPractice(pageId: string, callId: string, title: string, duration: string) {
+  const profileId = await resolveProfileId(callId);
   await callAdminApi(`/api/admin/practice/${encodeURIComponent(profileId)}`, {
     method: "POST",
     body: JSON.stringify({ title, duration }),
   });
-  revalidatePath(`/session/${sessionId}`);
+  revalidatePath(`/session/${pageId}`);
 }
 
 export async function addAdminRecommendation(
-  sessionId: string,
+  pageId: string,
+  callId: string,
   title: string,
   url: string,
   whyItFits: string,
 ) {
-  const profileId = await resolveProfileId(sessionId);
+  const profileId = await resolveProfileId(callId);
   await callAdminApi(`/api/admin/recommendations/${encodeURIComponent(profileId)}`, {
     method: "POST",
     body: JSON.stringify({ title, url, why_it_fits: whyItFits }),
   });
-  revalidatePath(`/session/${sessionId}`);
+  revalidatePath(`/session/${pageId}`);
 }
 
-export async function deleteAdminPractice(sessionId: string, itemId: string) {
-  const profileId = await resolveProfileId(sessionId);
+export async function deleteAdminPractice(pageId: string, callId: string, itemId: string) {
+  const profileId = await resolveProfileId(callId);
   await callAdminApi(
     `/api/admin/practice/${encodeURIComponent(profileId)}/${encodeURIComponent(itemId)}`,
     { method: "DELETE" },
   );
-  revalidatePath(`/session/${sessionId}`);
+  revalidatePath(`/session/${pageId}`);
 }
 
-export async function deleteAdminRecommendation(sessionId: string, recoKey: string) {
-  const profileId = await resolveProfileId(sessionId);
+export async function deleteAdminRecommendation(pageId: string, callId: string, recoKey: string) {
+  const profileId = await resolveProfileId(callId);
   await callAdminApi(
     `/api/admin/recommendations/${encodeURIComponent(profileId)}/${encodeURIComponent(recoKey)}`,
     { method: "DELETE" },
   );
-  revalidatePath(`/session/${sessionId}`);
+  revalidatePath(`/session/${pageId}`);
 }
 
 export type AdminDashboardSnapshot = {
@@ -179,9 +183,9 @@ export type AdminDashboardSnapshot = {
 
 /** Snapshot of what currently exists for this session, loaded before showing any edit form —
  * without this the panel is just a blind "add" box with no sense of current state. */
-export async function getAdminDashboardData(sessionId: string): Promise<AdminDashboardSnapshot> {
-  const profileId = await resolveProfileId(sessionId);
+export async function getAdminDashboardData(callId: string): Promise<AdminDashboardSnapshot> {
+  const profileId = await resolveProfileId(callId);
   return (await callAdminApi(
-    `/api/admin/dashboard-data/${encodeURIComponent(profileId)}?call_id=${encodeURIComponent(sessionId)}`,
+    `/api/admin/dashboard-data/${encodeURIComponent(profileId)}?call_id=${encodeURIComponent(callId)}`,
   )) as AdminDashboardSnapshot;
 }
