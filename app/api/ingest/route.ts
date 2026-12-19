@@ -48,7 +48,11 @@ const eventSchema = z
       sessionId,
       email: email.optional(),
       enteredAt: z.iso.datetime().optional(),
-      progress: z.record(questionKey, z.enum(["answered", "skipped"])).optional(),
+      // z.record() in zod v4 models a mapped type over the FULL key domain, so it requires every
+      // enum key present — a real answer/skip always reports just the one prompt that changed,
+      // which z.record would silently 400-reject as "Invalid event" on every single call.
+      // z.partialRecord() is zod's actual "some/all keys optional" primitive for this.
+      progress: z.partialRecord(questionKey, z.enum(["answered", "skipped"])).optional(),
     }),
     z.object({
       type: z.literal("messages"),
