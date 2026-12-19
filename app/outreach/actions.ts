@@ -8,6 +8,18 @@ async function requireAdmin() {
   if (!(await currentAdmin())) throw new Error("Unauthorized");
 }
 
+// Matches the options in CampaignPanel's timezone <select> — each campaign's CSV sends
+// within its own local 8 AM-12 PM window, so this is intentionally not just US zones.
+export const CAMPAIGN_TIMEZONES = [
+  "America/New_York",
+  "America/Los_Angeles",
+  "Europe/London",
+  "Asia/Dubai",
+  "Asia/Kolkata",
+  "Australia/Sydney",
+  "Asia/Singapore",
+] as const;
+
 const rowSchema = z.object({
   email: z.email().max(254).transform((value) => value.toLowerCase().trim()),
   name: z.string().max(200).optional(),
@@ -18,10 +30,14 @@ export async function createCampaign(formData: FormData) {
   await requireAdmin();
   const name = String(formData.get("name") || "").trim().slice(0, 200);
   const templateId = Number.parseInt(String(formData.get("templateId") || ""), 10);
+  const timezone = String(formData.get("timezone") || "");
   if (!name || !Number.isFinite(templateId)) throw new Error("Name and Brevo template ID are required");
+  if (!CAMPAIGN_TIMEZONES.includes(timezone as (typeof CAMPAIGN_TIMEZONES)[number])) {
+    throw new Error("Choose a valid timezone");
+  }
   const { error } = await database()
     .from("outreach_campaigns")
-    .insert({ name, brevo_template_id: templateId });
+    .insert({ name, brevo_template_id: templateId, timezone });
   if (error) throw new Error("Could not create campaign");
   revalidatePath("/outreach");
 }

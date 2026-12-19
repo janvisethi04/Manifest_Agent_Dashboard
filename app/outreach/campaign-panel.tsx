@@ -1,7 +1,17 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { createCampaign, importLeads, setCampaignStatus } from "./actions";
+import { CAMPAIGN_TIMEZONES, createCampaign, importLeads, setCampaignStatus } from "./actions";
+
+const TIMEZONE_LABELS: Record<(typeof CAMPAIGN_TIMEZONES)[number], string> = {
+  "America/New_York": "US Eastern (New York)",
+  "America/Los_Angeles": "US Pacific (Los Angeles)",
+  "Europe/London": "UK (London)",
+  "Asia/Dubai": "UAE (Dubai)",
+  "Asia/Kolkata": "India (Kolkata)",
+  "Australia/Sydney": "Australia (Sydney)",
+  "Asia/Singapore": "Singapore",
+};
 
 type Campaign = {
   id: string;
@@ -132,6 +142,14 @@ export default function CampaignPanel({
           Brevo template ID
           <input name="templateId" type="number" required />
         </label>
+        <label>
+          Country / timezone
+          <select name="timezone" required defaultValue="America/New_York">
+            {CAMPAIGN_TIMEZONES.map((tz) => (
+              <option key={tz} value={tz}>{TIMEZONE_LABELS[tz]}</option>
+            ))}
+          </select>
+        </label>
         <button type="submit" className="primary">Create campaign</button>
       </form>
 
@@ -143,6 +161,7 @@ export default function CampaignPanel({
                 <th>Name</th>
                 <th>Status</th>
                 <th>Batch size / interval</th>
+                <th>Timezone</th>
                 <th>Progress</th>
                 <th>Last batch</th>
                 <th>Next batch</th>
@@ -155,6 +174,7 @@ export default function CampaignPanel({
                   <td>{campaign.name}</td>
                   <td><span className={`tag ${campaign.status === "active" ? "completed" : "pending"}`}>{campaign.status}</span></td>
                   <td>{campaign.batch_size} / {campaign.interval_minutes}min</td>
+                  <td>{TIMEZONE_LABELS[campaign.timezone as (typeof CAMPAIGN_TIMEZONES)[number]] ?? campaign.timezone}</td>
                   <td>Sent: {progress[campaign.id]?.sent ?? 0} / {progress[campaign.id]?.total ?? 0}</td>
                   <td>{campaign.last_batch_at ? new Date(campaign.last_batch_at).toLocaleString() : "Never"}</td>
                   <td>{nextBatchDisplay(campaign)}</td>
