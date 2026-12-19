@@ -41,6 +41,7 @@ function dateTag(iso: string | null) {
 
 export default function JourneyTimeline({
   sessionId,
+  callId,
   email,
   enteredAt,
   funnelStatus,
@@ -55,6 +56,7 @@ export default function JourneyTimeline({
   coachUrl,
 }: {
   sessionId: string;
+  callId: string;
   email: string;
   enteredAt: string | null;
   funnelStatus: string;
@@ -149,7 +151,7 @@ export default function JourneyTimeline({
           </span>
         </p>
         {pngIsReady ? (
-          <BoardZoom sessionId={sessionId} />
+          <BoardZoom sessionId={callId} />
         ) : (
           <p className="modal-sub">No Vision Board PNG available for this session yet.</p>
         )}

@@ -19,7 +19,7 @@ export default async function SessionPage({
   const { data: session, error } = await db
     .from("agent_sessions")
     .select(
-      "agent,status,questionnaire,board_url,board_status,coach_url,entered_at,questionnaire_progress,drop_off_stage,drop_off_reason,turn_count,board_png_ready,participant:participants!inner(id,email)",
+      "external_id,agent,status,questionnaire,board_url,board_status,coach_url,entered_at,questionnaire_progress,drop_off_stage,drop_off_reason,turn_count,board_png_ready,participant:participants!inner(id,email)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -42,7 +42,7 @@ export default async function SessionPage({
     messages.push(...result.data);
     if (result.data.length < 500) break;
   }
-  const adminSnapshot = await getAdminDashboardData(id).catch(() => null);
+  const adminSnapshot = await getAdminDashboardData(session.external_id).catch(() => null);
   const date = new Intl.DateTimeFormat("en-IN", {
     timeStyle: "short",
     timeZone: "Asia/Kolkata",
@@ -83,6 +83,7 @@ export default async function SessionPage({
         <div className="detail-stack">
           <JourneyTimeline
             sessionId={id}
+            callId={session.external_id}
             email={participant.email}
             enteredAt={session.entered_at}
             funnelStatus={session.status}
@@ -96,7 +97,7 @@ export default async function SessionPage({
             pngReady={session.board_png_ready}
             coachUrl={session.coach_url}
           />
-          <AdminEditPanel sessionId={id} snapshot={adminSnapshot} />
+          <AdminEditPanel sessionId={id} callId={session.external_id} snapshot={adminSnapshot} />
         </div>
         <section className="panel padded">
           <h2>Conversation</h2>
