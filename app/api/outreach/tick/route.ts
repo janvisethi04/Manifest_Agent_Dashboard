@@ -50,9 +50,10 @@ export async function POST(request: Request) {
     }
     if (campaign.last_batch_at) {
       const elapsedMs = now.getTime() - new Date(campaign.last_batch_at).getTime();
-      // Use 44 min instead of the nominal interval so all batches (08:00, 08:45, 09:30, 10:15,
-      // 11:00, 11:45 ET) still fire on a 5-minute server cron despite tick-to-tick drift.
-      const thresholdMs = 44 * 60 * 1000;
+      // Hourly batches, driven by a 5-minute VPS cron: a strict 60-min threshold would let
+      // tick-to-tick drift push the next fire past the hour and skip a slot, so the floor is
+      // a hair under 60 minutes.
+      const thresholdMs = 59 * 60 * 1000;
       if (elapsedMs < thresholdMs) {
         results.push({ campaign: campaign.id, skipped: "interval_not_elapsed" });
         continue;
