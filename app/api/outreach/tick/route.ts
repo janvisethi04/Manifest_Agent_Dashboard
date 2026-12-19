@@ -49,8 +49,11 @@ export async function POST(request: Request) {
       continue;
     }
     if (campaign.last_batch_at) {
-      const elapsedMinutes = (now.getTime() - new Date(campaign.last_batch_at).getTime()) / 60_000;
-      if (elapsedMinutes < campaign.interval_minutes) {
+      const elapsedMs = now.getTime() - new Date(campaign.last_batch_at).getTime();
+      // Use 44 min instead of the nominal interval so all batches (08:00, 08:45, 09:30, 10:15,
+      // 11:00, 11:45 ET) still fire on a 5-minute server cron despite tick-to-tick drift.
+      const thresholdMs = 44 * 60 * 1000;
+      if (elapsedMs < thresholdMs) {
         results.push({ campaign: campaign.id, skipped: "interval_not_elapsed" });
         continue;
       }
