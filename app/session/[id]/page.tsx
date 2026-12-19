@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { currentAdmin, database } from "../../../lib/server";
 import AdminEditPanel from "./admin-edit-panel";
+import BoardImage from "./board-image";
 
 export const dynamic = "force-dynamic";
 export default async function SessionPage({
@@ -113,17 +114,22 @@ export default async function SessionPage({
                 )[session.board_status]
               }
             </p>
-            {session.board_status === "public" && session.coach_url && (
-              <div className="board-actions">
-                <a
-                  className="primary"
-                  href={session.coach_url}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  View board on User Dashboard
-                </a>
-              </div>
+            {session.board_status === "public" && (
+              <>
+                <BoardImage profileId={participant.email.toLowerCase()} sessionId={id} />
+                {session.coach_url && (
+                  <div className="board-actions">
+                    <a
+                      className="primary"
+                      href={session.coach_url}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      View board on User Dashboard
+                    </a>
+                  </div>
+                )}
+              </>
             )}
           </section>
           <AdminEditPanel sessionId={id} profileId={participant.email.toLowerCase()} />

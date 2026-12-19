@@ -41,6 +41,16 @@ export async function overrideBoardAffirmation(
   revalidatePath(`/session/${sessionId}`);
 }
 
+export async function overrideBoardPng(sessionId: string, profileId: string, file: File) {
+  if (file.size > 6_000_000) throw new Error("Image is too large (max 6MB).");
+  const base64 = Buffer.from(await file.arrayBuffer()).toString("base64");
+  await callAdminApi(`/api/admin/board/${encodeURIComponent(profileId)}`, {
+    method: "PUT",
+    body: JSON.stringify({ call_id: sessionId, png_base64: base64 }),
+  });
+  revalidatePath(`/session/${sessionId}`);
+}
+
 export async function clearBoardOverride(sessionId: string, profileId: string) {
   await callAdminApi(
     `/api/admin/board/${encodeURIComponent(profileId)}?call_id=${encodeURIComponent(sessionId)}`,

@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import {
   addAdminPractice,
   addAdminRecommendation,
   clearBoardOverride,
   overrideBoardAffirmation,
+  overrideBoardPng,
 } from "./admin-actions";
 
 export default function AdminEditPanel({
@@ -23,6 +24,8 @@ export default function AdminEditPanel({
   const [recoTitle, setRecoTitle] = useState("");
   const [recoUrl, setRecoUrl] = useState("");
   const [recoWhy, setRecoWhy] = useState("");
+  const [pngFile, setPngFile] = useState<File | null>(null);
+  const pngInputRef = useRef<HTMLInputElement>(null);
 
   function run(label: string, action: () => Promise<void>, onSuccess?: () => void) {
     setMessage(null);
@@ -74,6 +77,35 @@ export default function AdminEditPanel({
             onClick={() => run("Clear override", () => clearBoardOverride(sessionId, profileId))}
           >
             Clear override
+          </button>
+        </div>
+      </form>
+
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!pngFile) return;
+          run(
+            "Board image replacement",
+            () => overrideBoardPng(sessionId, profileId, pngFile),
+            () => {
+              setPngFile(null);
+              if (pngInputRef.current) pngInputRef.current.value = "";
+            },
+          );
+        }}
+      >
+        <label htmlFor="boardPngUpload">Replace board image (upload PNG)</label>
+        <input
+          id="boardPngUpload"
+          ref={pngInputRef}
+          type="file"
+          accept="image/png"
+          onChange={(event) => setPngFile(event.currentTarget.files?.[0] || null)}
+        />
+        <div className="modal-actions">
+          <button className="btn-call" type="submit" disabled={pending || !pngFile}>
+            Upload replacement image
           </button>
         </div>
       </form>
