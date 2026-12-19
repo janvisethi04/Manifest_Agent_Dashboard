@@ -48,14 +48,9 @@ const boardStatusLabels: Record<string, string> = {
   blocked: "Held for privacy",
   failed: "Generation failed",
 };
-function boardCell(status: string | null, url: string | null) {
-  if (status === "public" && url) {
-    return (
-      <a className="quiet-link board-link" href={url} target="_blank" rel="noreferrer">
-        <ExternalLink size={14} /> Open Miro board
-      </a>
-    );
-  }
+function boardCell(status: string | null) {
+  // Miro publishing was removed — boards are now PNG-only, viewed via the User Dashboard link,
+  // so this just reflects generation status rather than linking out to a Miro board.
   return <span className={`tag ${status || "pending"}`}>{boardStatusLabels[status || "pending"] || "—"}</span>;
 }
 function coachCell(coachUrl: string | null | undefined) {
@@ -289,7 +284,7 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
                     {displayDate.format(new Date(s.updated_at))} —{" "}
                     {s.status === "active" ? "In progress" : s.status}
                   </Link>
-                  {boardCell(s.board_status, s.board_url)}
+                  {boardCell(s.board_status)}
                   {coachCell(s.coach_url)}
                 </li>
               ))}
@@ -386,7 +381,7 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
                           {person.public_board_count > 1 ? "s" : ""}
                         </Link>
                       ) : (
-                        boardCell(person.latest_board_status, person.latest_board_url)
+                        boardCell(person.latest_board_status)
                       )}
                     </td>
                     <td>{coachCell(person.latest_coach_url)}</td>
