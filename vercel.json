@@ -1,7 +1,3 @@
 {
-  "regions": ["sin1"],
-  "crons": [
-    { "path": "/api/outreach/tick", "schedule": "*/5 8-12 * * *" },
-    { "path": "/api/outreach/sync-stats", "schedule": "*/30 * * * *" }
-  ]
+  "regions": ["sin1"]
 }
