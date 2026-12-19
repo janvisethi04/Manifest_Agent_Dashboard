@@ -185,8 +185,12 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
       .order("participant_id")
       .range(offset, offset + batch - 1);
     if (error) return <p role="alert" className="panel empty error">Could not load participants. Please refresh.</p>;
-    for (const person of data) {
-      if (hiddenParticipant(person.email) || outreachParticipantIds.has(person.participant_id)) excluded.push(person.participant_id);
+    for (const row of data) {
+      // A participant can now exist with no email (abandoned before ever reaching the
+      // email step of the journey) — normalize to "" here so every downstream use
+      // (search, hiddenParticipant, display) can treat email as a plain string.
+      const person = { ...row, email: row.email || "" };
+      if ((person.email && hiddenParticipant(person.email)) || outreachParticipantIds.has(person.participant_id)) excluded.push(person.participant_id);
       else directory.push(person);
     }
     if (data.length < batch) break;
@@ -341,8 +345,8 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
               return (
                 <tr key={person.participant_id}>
                   <td><Link className="record-link identity" href={destination}>
-                    <b aria-hidden="true">{(person.user_name || person.email).slice(0, 2).toUpperCase()}</b>
-                    <span>{person.user_name || person.email}{person.user_name && <small>{person.email}</small>}</span>
+                    <b aria-hidden="true">{(person.user_name || person.email || "?").slice(0, 2).toUpperCase()}</b>
+                    <span>{person.user_name || person.email || "No email yet"}{person.user_name && person.email && <small>{person.email}</small>}</span>
                   </Link></td>
                   <td data-label="Sessions"><Link className="count-link" aria-label={"Open sessions for " + person.email} href={destination}>{person.session_count}<ChevronRight size={14} /></Link></td>
                   <td data-label="Last activity">{timestamp(person.updated_at)}</td>

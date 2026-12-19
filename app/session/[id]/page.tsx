@@ -26,11 +26,15 @@ export default async function SessionPage({
     .maybeSingle();
   if (error) throw new Error("Could not load session");
   if (!session) notFound();
-  const participant = session.participant as unknown as {
+  const rawParticipant = session.participant as unknown as {
     id: string;
-    email: string;
+    email: string | null;
   };
-  if (hiddenParticipant(participant.email)) notFound();
+  // A participant can now exist with no email (abandoned before ever reaching the email
+  // step of the journey) — normalize so downstream display/hiddenParticipant can treat it
+  // as a plain string.
+  const participant = { ...rawParticipant, email: rawParticipant.email || "" };
+  if (participant.email && hiddenParticipant(participant.email)) notFound();
   const messages = [];
   for (let offset = 0; ; offset += 500) {
     const result = await db
