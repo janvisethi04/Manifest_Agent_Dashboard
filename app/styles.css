@@ -776,3 +776,127 @@ dd {
   .primary, .secondary { transition: none; }
   .primary:hover { transform: none; }
 }
+
+/* Outreach only. Use the existing performance section as the page boundary. */
+.work-area:has(> [aria-label="Outreach performance"]) {
+  --field: #19141e;
+  & .headline {
+    padding: 1.5rem;
+    border: 1px solid #59414c;
+    border-radius: 16px;
+    background: linear-gradient(90deg,#241b27 10%,#211522db 50%,transparent), url("./manifest-sky.webp") center 46% / cover;
+  }
+  & .headline p { max-width: 55ch; margin-top: 0.45rem; color: #f0dfdf; font-size: 0.88rem; }
+  & .metrics { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 0.75rem; margin: 1.2rem 0; }
+  & .metric {
+    --tone: #98dfca;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    padding: 1rem;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  & .metric:nth-child(2) { --tone: #c8baff; }
+  & .metric:nth-child(3) { --tone: #a6d9ff; }
+  & .metric:nth-child(4) { --tone: var(--gold); }
+  & .metric:nth-child(n+5) { --tone: #ffaec0; }
+  & .metric p:first-child { font-size: 0.82rem; font-weight: 550; color: #e4d9e3; }
+  & .metric p:first-child::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--tone); margin-right: 0.45rem; vertical-align: 0.1em; }
+  & .metric strong { display: block; margin: 0.45rem 0 0.2rem; font-size: 1.75rem; line-height: 1.15; }
+  & .metric p:last-child { font-size: 0.83rem; font-weight: 600; color: var(--tone); }
+  & .padded h2 { margin-bottom: 1rem; }
+  & .padded h2:not(:first-child) { border-top: 1px solid var(--line); padding-top: 1.3rem; }
+  & .filters { display: grid; align-items: end; gap: 0.9rem; grid-template-columns: repeat(3,minmax(0,1fr)); }
+  & .filters label { min-width: 0; color: #e2d5e0; font-size: 0.82rem; font-weight: 550; gap: 0.42rem; }
+  & .filters :is(input,select) {
+    width: 100%; min-width: 0; height: 44px; padding: 0.6rem 0.7rem;
+    font-size: 0.91rem; font-weight: 400; background: var(--field); border-color: #654c60;
+  }
+  & .filters :is(input,select):focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+  & .filters .primary { min-height: 44px; box-shadow: none; }
+  & .padded > div.filters { grid-template-columns: minmax(0,1fr) minmax(0,1.5fr) minmax(8rem,auto); }
+  & .filters input[type="file"] { padding: 0.3rem; border-style: dashed; overflow: hidden; text-overflow: ellipsis; }
+  & input::file-selector-button { cursor: pointer; background: #472f40; color: #ffe0be; border: 0; border-radius: 6px; padding: 0.5rem 0.7rem; margin-right: 0.65rem; }
+  & .panel-head { display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; }
+  & .panel-head > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.65rem; }
+  & .panel-head .filters { grid-template-columns: repeat(4,minmax(0,1fr)) auto auto; }
+  & .panel-head :is(.quiet-link,.primary) { display: grid; place-items: center; min-height: 44px; padding-inline: 1rem; }
+  & .modal-sub { margin: 0.85rem 0; color: var(--ink); line-height: 1.55; overflow-wrap: anywhere; }
+  & .table-scroll { max-width: 100%; overflow-x: auto; scrollbar-width: thin; scrollbar-color: #88647b var(--field); }
+  & .padded .table-scroll { border-radius: 10px; border: 1px solid var(--line); }
+  & .table-scroll > p { padding-inline: 1rem; }
+  & table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 0.82rem; text-align: left; }
+  & :is(td,th) { padding: 0.9rem 0.65rem; overflow-wrap: anywhere; vertical-align: middle; }
+  & th { font-size: 0.76rem; color: var(--muted); font-weight: 600; background: var(--field); }
+  & td { border-top: 1px solid var(--line); }
+  & .results-panel th:first-child { width: 21%; }
+  & .results-panel th:nth-child(4) { width: 8%; }
+  & .results-panel :is(th,td):first-child { padding-left: 1.2rem; }
+  & .person { display: grid; gap: 0.25rem; font-weight: 600; }
+  & .person span + span { color: var(--muted); font-weight: 400; }
+  & td[colspan] { border-top: 0; background: #261e2b; }
+  & summary { cursor: pointer; }
+  & td[colspan] summary { font-size: 0.82rem; color: var(--gold); min-height: 36px; }
+  & .stage-questions { grid-template-columns: repeat(3,minmax(0,1fr)); margin-top: 0.55rem; }
+  & .stage-questions li { align-content: start; gap: 0.5rem; }
+  & .stage-questions li strong { min-width: 0; width: 100%; }
+  & .tag { max-width: 100%; }
+  & td .quiet-link { font-size: 0.82rem; }
+  & .padded th:nth-child(8) { width: 9.6rem; }
+  & td .secondary { display: block; width: 100%; background: #392d3e; border-color: #654c60; font-size: 0.81rem; min-height: 36px; padding: 0.45rem; }
+  & td .secondary + .secondary { margin: 0.55rem 0 0 !important; background: #392529; border-color: #92604b; color: #ffcfab; }
+  & td .secondary:enabled:hover { border-color: var(--gold); }
+  & button:disabled { opacity: 1; background: #3b303e; color: #c5b5c1; border-color: #524354; cursor: not-allowed; transform: none; }
+}
+
+@container (max-width: 940px) {
+  .work-area:has(> [aria-label="Outreach performance"]) {
+    & .metrics { grid-template-columns: repeat(3,minmax(0,1fr)); }
+    & table:has(th:nth-child(8)), & table:has(th:nth-child(8)) tbody { display: block; }
+    & table:has(th:nth-child(8)) thead { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+    & table:has(th:nth-child(8)) tbody tr:not(:has(td[colspan])) {
+      display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); align-items: start;
+      gap: 1rem; padding: 1.1rem; border-top: 1px solid var(--line);
+    }
+    & table:has(th:nth-child(8)) td:not([colspan]) { display: block; border: 0; padding: 0; }
+    & table:has(th:nth-child(8)) td:not([colspan])::before { display: block; margin-bottom: 0.35rem; color: var(--muted); font-size: 0.74rem; font-weight: 550; }
+    & tr:has(td[colspan]), & td[colspan] { display: block; }
+    & .padded table:has(th:nth-child(8)) td:nth-child(1):not([colspan])::before { content: "Name"; }
+    & .padded table:has(th:nth-child(8)) td:nth-child(2):not([colspan])::before { content: "Status"; }
+    & .padded table:has(th:nth-child(8)) td:nth-child(3):not([colspan])::before { content: "Batch size / interval"; }
+    & .padded table:has(th:nth-child(8)) td:nth-child(4):not([colspan])::before { content: "Timezone"; }
+    & .padded table:has(th:nth-child(8)) td:nth-child(5):not([colspan])::before { content: "Progress"; }
+    & .padded table:has(th:nth-child(8)) td:nth-child(6):not([colspan])::before { content: "Last batch"; }
+    & .padded table:has(th:nth-child(8)) td:nth-child(7):not([colspan])::before { content: "Next batch"; }
+    & .padded table:has(th:nth-child(8)) td:nth-child(8):not([colspan])::before { content: "Actions"; }
+    & .results-panel td:nth-child(1):not([colspan])::before { content: "Email"; }
+    & .results-panel td:nth-child(2):not([colspan])::before { content: "Batch"; }
+    & .results-panel td:nth-child(3):not([colspan])::before { content: "Email lifecycle"; }
+    & .results-panel td:nth-child(4):not([colspan])::before { content: "Site"; }
+    & .results-panel td:nth-child(5):not([colspan])::before { content: "Questionnaire"; }
+    & .results-panel td:nth-child(6):not([colspan])::before { content: "Voice call"; }
+    & .results-panel td:nth-child(7):not([colspan])::before { content: "Vision Board PNG"; }
+    & .results-panel td:nth-child(8):not([colspan])::before { content: "Session"; }
+  }
+}
+@container (max-width: 790px) {
+  .work-area:has(> [aria-label="Outreach performance"]) {
+    & .padded > form.filters, & .padded > div.filters, & .panel-head .filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    & .padded > div.filters > button { grid-column: 1/-1; }
+    & table:has(th:nth-child(8)) tbody tr:not(:has(td[colspan])), & .stage-questions { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  }
+}
+@container (max-width: 560px) {
+  .work-area:has(> [aria-label="Outreach performance"]) {
+    & .headline { background-image: linear-gradient(90deg,#201622f5,#201622a8), url("./manifest-sky.webp"); padding: 1.1rem; }
+    & .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0.55rem; }
+    & .metric { padding: 0.8rem; }
+    & .metric strong { font-size: 1.5rem; }
+    & .filters :is(input,select) { font-size: 1rem; }
+    & .padded > form.filters, & .padded > div.filters, & .stage-questions { grid-template-columns: minmax(0,1fr); }
+    & .panel-head .filters label:has(input[type="date"]) { grid-column: 1/-1; }
+    & .panel-head .filters label:has(select[name="stage"]) { grid-column: 1/-1; }
+    & .results-panel td:first-child, & .padded table:has(th:nth-child(8)) td:last-child { grid-column: 1/-1; }
+  }
+}
