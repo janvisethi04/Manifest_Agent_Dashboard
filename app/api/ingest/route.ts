@@ -48,7 +48,11 @@ const eventSchema = z
       type: z.literal("journey"),
       sessionId,
       email: email.optional(),
-      enteredAt: z.iso.datetime().optional(),
+      // offset:true because Python's datetime.now(timezone.utc).isoformat() always emits
+      // "+00:00", never the literal "Z" that z.iso.datetime() requires by default -- this was
+      // silently 400-rejecting every single enteredAt-bearing event sent by journey.py/server.py,
+      // which is why "Entered at" showed Unknown far more often than any other single bug today.
+      enteredAt: z.iso.datetime({ offset: true }).optional(),
       // z.record() in zod v4 models a mapped type over the FULL key domain, so it requires every
       // enum key present — a real answer/skip always reports just the one prompt that changed,
       // which z.record would silently 400-reject as "Invalid event" on every single call.
