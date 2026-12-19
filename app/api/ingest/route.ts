@@ -31,6 +31,10 @@ const coachUrl = z.url().max(2048).refine((value) => {
     return false;
   }
 });
+const questionKey = z.enum([
+  "name", "start_2026", "role_or_context", "q_2026_highlight", "thankful_before_july",
+  "ritual_2026", "gift_2026", "q_2027_goal", "q_2027_blocker", "q_priority", "roar_2027",
+]);
 const eventSchema = z
   .discriminatedUnion("type", [
     z.object({
@@ -38,6 +42,13 @@ const eventSchema = z
       sessionId,
       email,
       answers: z.record(z.string().max(200), z.json()),
+    }),
+    z.object({
+      type: z.literal("journey"),
+      sessionId,
+      email: email.optional(),
+      enteredAt: z.iso.datetime().optional(),
+      progress: z.record(questionKey, z.enum(["answered", "skipped"])).optional(),
     }),
     z.object({
       type: z.literal("messages"),
@@ -59,6 +70,9 @@ const eventSchema = z
       sessionId,
       email: email.optional(),
       status: z.enum(["active", "interrupted", "completed"]),
+      dropOffStage: z.string().max(80).optional(),
+      dropOffReason: z.string().max(60).optional(),
+      turnCount: z.number().int().min(0).max(100_000).optional(),
     }),
     z.object({
       type: z.literal("board"),
@@ -68,6 +82,7 @@ const eventSchema = z
       url: miroUrl.optional(),
       coachUrl: coachUrl.nullable().optional(),
       status: z.enum(["public", "blocked", "failed"]),
+      pngReady: z.boolean().optional(),
     }),
   ])
   .refine(

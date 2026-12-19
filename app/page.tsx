@@ -22,6 +22,7 @@ import {
   hiddenParticipant,
   dashboardAdminEmail,
   database,
+  QUESTION_ORDER,
   type Agent,
 } from "../lib/server";
 
@@ -56,6 +57,26 @@ function coachCell(coachUrl: string | null | undefined) {
       <ExternalLink size={14} /> Open User Dashboard
     </a>
   );
+}
+function formBadge(progress: Record<string, string> | null | undefined) {
+  const p = progress || {};
+  const lastKey = QUESTION_ORDER.find((k) => !(k in p));
+  if (lastKey) return `Left at ${lastKey}`;
+  const values = Object.values(p);
+  const answered = values.filter((v) => v === "answered").length;
+  const skipped = values.filter((v) => v === "skipped").length;
+  return `${answered} answered · ${skipped} skipped`;
+}
+function voiceBadge(status: string, dropOffReason: string | null | undefined) {
+  if (status === "completed") return "Completed";
+  if (status === "interrupted")
+    return dropOffReason === "ws_disconnect" || dropOffReason === "tab_closed" ? "Cut mid-call" : "Auto-ended";
+  return "Not started";
+}
+function pngBadge(boardStatus: string | null | undefined, pngReady: boolean | null | undefined) {
+  if (pngReady || boardStatus === "public") return "PNG Ready";
+  if (boardStatus === "failed") return "Failed";
+  return "Not Generated";
 }
 const displayDate = new Intl.DateTimeFormat("en-IN", {
   dateStyle: "medium",
@@ -183,7 +204,7 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
   const batch = 500;
   for (let offset = 0; ; offset += batch) {
     const { data, error } = await db.from("agent_participant_directory")
-      .select("participant_id,email,user_name,session_count,updated_at,latest_session_id,latest_status,has_messages,public_board_count,latest_board_status,latest_coach_url")
+      .select("participant_id,email,user_name,session_count,updated_at,latest_session_id,latest_status,has_messages,public_board_count,latest_board_status,latest_coach_url,latest_questionnaire_progress,latest_drop_off_reason,latest_board_png_ready")
       .eq("agent", agent)
       .order("updated_at", { ascending: false })
       .order("participant_id")
@@ -363,6 +384,9 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
                   <th>Sessions</th>
                   <th>Last activity</th>
                   <th>Status</th>
+                  <th>Form</th>
+                  <th>Voice Call</th>
+                  <th>Vision Board PNG</th>
                   <th>Board</th>
                   <th>User Dashboard</th>
                   <th>
@@ -404,6 +428,9 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
                         participantStatuses,
                       )}
                     </td>
+                    <td>{formBadge(person.latest_questionnaire_progress as Record<string, string> | null)}</td>
+                    <td>{voiceBadge(person.latest_status, person.latest_drop_off_reason)}</td>
+                    <td>{pngBadge(person.latest_board_status, person.latest_board_png_ready)}</td>
                     <td>
                       {person.public_board_count > 1 ||
                       (person.public_board_count === 1 && person.latest_board_status !== "public") ? (

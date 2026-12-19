@@ -4,7 +4,7 @@ import { z } from "zod";
 import { currentAdmin, database, hiddenParticipant } from "../../../lib/server";
 import { getAdminDashboardData } from "./admin-actions";
 import AdminEditPanel from "./admin-edit-panel";
-import BoardImage from "./board-image";
+import JourneyTimeline from "./journey-timeline";
 
 export const dynamic = "force-dynamic";
 export default async function SessionPage({
@@ -19,7 +19,7 @@ export default async function SessionPage({
   const { data: session, error } = await db
     .from("agent_sessions")
     .select(
-      "agent,status,questionnaire,board_url,board_status,coach_url,participant:participants!inner(id,email)",
+      "agent,status,questionnaire,board_url,board_status,coach_url,entered_at,questionnaire_progress,drop_off_stage,drop_off_reason,turn_count,board_png_ready,participant:participants!inner(id,email)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -43,9 +43,6 @@ export default async function SessionPage({
     if (result.data.length < 500) break;
   }
   const adminSnapshot = await getAdminDashboardData(id).catch(() => null);
-  const answers = Object.entries(
-    session.questionnaire as Record<string, unknown>,
-  );
   const date = new Intl.DateTimeFormat("en-IN", {
     timeStyle: "short",
     timeZone: "Asia/Kolkata",
@@ -84,57 +81,21 @@ export default async function SessionPage({
       </header>
       <div className="detail-grid">
         <div className="detail-stack">
-          <section className="panel padded">
-            <h2>Questionnaire</h2>
-            {answers.length ? (
-              <dl>
-                {answers.map(([question, value]) => (
-                  <div key={question}>
-                    <dt>{question.replace(/_/g, " ")}</dt>
-                    <dd>
-                      {typeof value === "string"
-                        ? value || "Skipped"
-                        : JSON.stringify(value)}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            ) : (
-              <p>No answers saved.</p>
-            )}
-          </section>
-          <section className="panel padded">
-            <h2>Board</h2>
-            <p>
-              {
-                (
-                  {
-                    public: "Ready",
-                    blocked: "Sharing blocked",
-                    failed: "Board creation failed",
-                    pending: "Pending",
-                  } as Record<string, string>
-                )[session.board_status]
-              }
-            </p>
-            {session.board_status === "public" && (
-              <>
-                <BoardImage sessionId={id} />
-                {session.coach_url && (
-                  <div className="board-actions">
-                    <a
-                      className="primary"
-                      href={session.coach_url}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      View board on User Dashboard
-                    </a>
-                  </div>
-                )}
-              </>
-            )}
-          </section>
+          <JourneyTimeline
+            sessionId={id}
+            email={participant.email}
+            enteredAt={session.entered_at}
+            funnelStatus={session.status}
+            questionnaireProgress={session.questionnaire_progress as Record<string, string> | null}
+            answers={session.questionnaire as Record<string, unknown>}
+            voiceStatus={session.status}
+            dropOffStage={session.drop_off_stage}
+            dropOffReason={session.drop_off_reason}
+            turnCount={session.turn_count}
+            boardStatus={session.board_status}
+            pngReady={session.board_png_ready}
+            coachUrl={session.coach_url}
+          />
           <AdminEditPanel sessionId={id} snapshot={adminSnapshot} />
         </div>
         <section className="panel padded">

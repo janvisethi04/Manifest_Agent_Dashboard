@@ -6,6 +6,24 @@ import { cookies } from "next/headers";
 export const agents = ["speech-to-speech", "stt-tts", "staging"] as const;
 export type Agent = (typeof agents)[number];
 
+// Fixed display order for the 11 priming questionnaire prompts. journey.py's `PROMPTS` is an
+// unordered set (membership checks only) — this is the one place the funnel-display order lives.
+export const QUESTION_ORDER = [
+  "name", "start_2026", "role_or_context", "q_2026_highlight",
+  "thankful_before_july", "ritual_2026", "gift_2026", "q_2027_goal",
+  "q_2027_blocker", "q_priority", "roar_2027",
+] as const;
+
+export type QuestionStatus = "answered" | "skipped" | "not_reached";
+
+export function questionStatus(
+  progress: Record<string, string> | null | undefined,
+  key: string,
+): QuestionStatus {
+  const value = progress?.[key];
+  return value === "answered" || value === "skipped" ? value : "not_reached";
+}
+
 export function database() {
   return createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

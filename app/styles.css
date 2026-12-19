@@ -477,6 +477,30 @@ dd {
   font-size: 0.85rem;
   color: var(--muted);
 }
+.stage-questions {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+.stage-questions li {
+  padding: 0.7rem 0.85rem;
+  border-radius: 10px;
+  background: #170f19;
+  border: 1px solid #765467;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.stage-questions li strong {
+  min-width: 11rem;
+}
+.stage-questions li .modal-sub {
+  flex-basis: 100%;
+  margin: 0;
+}
 .transcript {
   list-style: none;
   padding: 0;
