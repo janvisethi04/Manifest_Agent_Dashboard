@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { AudioLines, CircleCheck, LayoutGrid, LogOut, Users } from "lucide-react";
+import { AudioLines, CircleCheck, LayoutGrid, LogOut, Mail, Users } from "lucide-react";
 import { logout } from "./actions";
 import logo from "./logo.png";
 
@@ -27,6 +27,9 @@ export default function DashboardShell({ active, children }: { active: string; c
               <Icon size={18} aria-hidden="true" />{label}
             </Link>
           ))}
+          <Link href="/outreach" aria-current={active === "outreach" ? "page" : undefined} prefetch={false}>
+            <Mail size={18} aria-hidden="true" />Email Outreach
+          </Link>
         </nav>
         <form action={logout}>
           <button type="submit" aria-label="Sign out"><LogOut size={17} /><span>Sign out</span></button>

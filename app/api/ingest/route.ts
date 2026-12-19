@@ -42,6 +42,7 @@ const eventSchema = z
       sessionId,
       email,
       answers: z.record(z.string().max(200), z.json()),
+      leadId: z.uuid().optional(),
     }),
     z.object({
       type: z.literal("journey"),
@@ -53,6 +54,7 @@ const eventSchema = z
       // which z.record would silently 400-reject as "Invalid event" on every single call.
       // z.partialRecord() is zod's actual "some/all keys optional" primitive for this.
       progress: z.partialRecord(questionKey, z.enum(["answered", "skipped"])).optional(),
+      leadId: z.uuid().optional(),
     }),
     z.object({
       type: z.literal("messages"),
@@ -149,5 +151,23 @@ export async function POST(request: Request) {
   }
   if (!data)
     return Response.json({ error: "Session not available" }, { status: 409 });
+  const submittedEmail = "email" in result.data ? result.data.email : undefined;
+  const submittedLeadId = "leadId" in result.data ? result.data.leadId : undefined;
+  if (submittedEmail || submittedLeadId) {
+    // Best-effort: link this session to a matching outreach lead, preferring a direct
+    // leadId match (set as soon as the voice agent knows it, e.g. from a ?lead= URL param)
+    // over the email-match fallback. Never affects the response returned to Manifest_Agent,
+    // whether it succeeds, no-ops, or errors.
+    database()
+      .rpc("link_outreach_session", {
+        p_session_id: data,
+        p_email: submittedEmail ?? null,
+        p_event_type: result.data.type,
+        p_lead_id: submittedLeadId ?? null,
+      })
+      .then(({ error: linkError }) => {
+        if (linkError) console.error("Outreach link error", linkError.code);
+      });
+  }
   return Response.json({ id: data });
 }
