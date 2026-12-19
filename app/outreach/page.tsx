@@ -79,7 +79,7 @@ export default async function OutreachPage({
   if (sessionIds.length) {
     const { data: sessions } = await db
       .from("agent_sessions")
-      .select("id,status,questionnaire_progress,drop_off_reason,turn_count,board_status,board_png_ready")
+      .select("id,status,questionnaire_progress,drop_off_reason,turn_count,board_status,board_png_ready,questionnaire")
       .in("id", sessionIds);
     for (const session of sessions ?? []) sessionsById.set(session.id, session);
   }

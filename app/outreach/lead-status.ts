@@ -25,8 +25,15 @@ export type OutreachLead = {
     turn_count: number | null;
     board_status: string | null;
     board_png_ready: boolean | null;
+    questionnaire: Record<string, unknown> | null;
   } | null;
 };
+
+export function leadDisplayName(lead: OutreachLead): string {
+  if (lead.name) return lead.name;
+  const sessionName = lead.session?.questionnaire?.user_name;
+  return typeof sessionName === "string" && sessionName.trim() ? sessionName : "—";
+}
 
 const dateTag = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 export function fmt(iso: string | null) {

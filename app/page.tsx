@@ -203,7 +203,12 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
   const byId = new Map(matches.map((person) => [person.participant_id, person] as const));
   const selected = view === "users" && selectedUser ? byId.get(selectedUser) : undefined;
   const start = (page - 1) * pageSize;
-  const participants = matches.slice(start, start + pageSize);
+  // Participants (view=users) excludes anyone with no email yet (abandoned before the email
+  // step) — they're not a contactable person yet. byId/matches stay inclusive of them though,
+  // since "All sessions"/Completed/Boards still need to show and look up their sessions for
+  // mid-form drop-off tracking.
+  const visibleParticipants = matches.filter((person) => person.email);
+  const participants = visibleParticipants.slice(start, start + pageSize);
   let completedQuery = db.from("agent_sessions").select("id", { head: true, count: "exact" })
     .eq("agent", agent).eq("status", "completed").is("outreach_lead_id", null);
   if (excluded.length) completedQuery = completedQuery.not("participant_id", "in", "(" + excluded.join(",") + ")");
@@ -224,7 +229,7 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
     board_status: string | null;
     coach_url: string | null;
   }> = [];
-  let count = matches.length;
+  let count = visibleParticipants.length;
   // Fetch the requested page directly. Very broad searches are intersected in
   // batches to keep participant IDs out of oversized PostgREST URLs.
   if (view !== "users" && matches.length) {
@@ -269,7 +274,7 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
     return <time dateTime={value}>{displayDate.format(date)}</time>;
   }
   const totalSessions = directory.reduce((sum, person) => sum + Number(person.session_count), 0);
-  const totals = { users: directory.length, sessions: totalSessions, completed: completed.count, boards: boardCount };
+  const totals = { users: directory.filter((p) => p.email).length, sessions: totalSessions, completed: completed.count, boards: boardCount };
   const sessions = selected ? (userSessions ?? []).map((s) => ({ ...s, person: selected })) : activity;
   const back = url({}) + "#results";
   const showHistory = Boolean(selected);
@@ -320,14 +325,14 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
         {history.error ? <p className="empty error">Could not load sessions.</p> : showHistory || view !== "users" ? (
           sessions.length ? (
             <table className="records activity-table">
-              <thead><tr><th>{showHistory ? "Session" : "Participant"}</th><th>Last activity</th><th>Status</th><th>Board</th><th>User dashboard</th></tr></thead>
+              <thead><tr><th>{showHistory ? "Session" : "Participant"}</th>{!showHistory && <th>Name</th>}<th>Last activity</th><th>Status</th><th>Board</th><th>User dashboard</th></tr></thead>
               <tbody>{sessions.map((s) => (
                 <tr key={s.id}>
                   <td><Link className="record-link" href={"/session/" + s.id}>
-                    {showHistory ? "Session · " + s.id.slice(0, 8) : s.person.user_name || s.person.email}
-                    {!showHistory && s.person.user_name && <small>{s.person.email}</small>}
+                    {showHistory ? "Session · " + s.id.slice(0, 8) : s.person.email || "No email yet"}
                     <span>Open session ›</span>
                   </Link></td>
+                  {!showHistory && <td data-label="Name">{s.person.user_name || "—"}</td>}
                   <td data-label="Last activity">{timestamp(s.updated_at)}</td>
                   <td data-label="Status">{sessionStatus(s.status)}</td>
                   <td data-label="Board">{boardCell(s.board_status)}</td>
@@ -338,7 +343,7 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
           ) : <p className="empty">{q ? "No matching sessions." : "No sessions found."}</p>
         ) : participants.length ? (
           <table className="records people-table">
-            <thead><tr><th>Participant</th><th>Sessions</th><th>Last activity</th><th>Status</th><th>Form &amp; voice</th><th>Board</th><th>User dashboard</th></tr></thead>
+            <thead><tr><th>Participant</th><th>Name</th><th>Sessions</th><th>Last activity</th><th>Status</th><th>Form &amp; voice</th><th>Board</th><th>User dashboard</th></tr></thead>
             <tbody>{participants.map((person) => {
               const historyUrl = url({ user: person.participant_id });
               const destination = person.session_count > 1 ? historyUrl : "/session/" + person.latest_session_id;
@@ -346,8 +351,9 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
                 <tr key={person.participant_id}>
                   <td><Link className="record-link identity" href={destination}>
                     <b aria-hidden="true">{(person.user_name || person.email || "?").slice(0, 2).toUpperCase()}</b>
-                    <span>{person.user_name || person.email || "No email yet"}{person.user_name && person.email && <small>{person.email}</small>}</span>
+                    <span>{person.email}</span>
                   </Link></td>
+                  <td data-label="Name">{person.user_name || "—"}</td>
                   <td data-label="Sessions"><Link className="count-link" aria-label={"Open sessions for " + person.email} href={destination}>{person.session_count}<ChevronRight size={14} /></Link></td>
                   <td data-label="Last activity">{timestamp(person.updated_at)}</td>
                   <td data-label="Status">{tag(participantStatus(person.latest_status, person.has_messages), participantStatuses)}</td>
