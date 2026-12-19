@@ -9,6 +9,8 @@ export const dynamic = "force-dynamic";
 
 type Query = Record<string, string | string[] | undefined>;
 
+const PAGE_SIZE = 25;
+
 export default async function OutreachPage({
   searchParams,
 }: {
@@ -36,14 +38,28 @@ export default async function OutreachPage({
   const batchDay = typeof query.day === "string" ? query.day : "";
   const batchTime = typeof query.time === "string" ? query.time : "";
   const stage = typeof query.stage === "string" ? query.stage : "";
+  const campaignFilter = typeof query.campaign === "string" ? query.campaign : "";
+  const page = Math.max(1, Number.parseInt(typeof query.page === "string" ? query.page : "1", 10) || 1);
+  const from = (page - 1) * PAGE_SIZE;
+  const to = from + PAGE_SIZE - 1;
+
+  // Send-time slots vary per campaign's own timezone now (not just US Eastern), so the filter
+  // options come from whatever batch_time_us values actually exist instead of a hardcoded ET list.
+  const { data: timeRows } = await db
+    .from("outreach_leads")
+    .select("batch_time_us")
+    .not("batch_time_us", "is", null)
+    .limit(2000);
+  const timeOptions = Array.from(new Set((timeRows ?? []).map((r) => r.batch_time_us as string))).sort();
 
   let leadsQuery = db
     .from("outreach_leads")
     .select(
       "id,campaign_id,email,name,queue_status,batch_date,batch_day,batch_time_us,sent_at,delivered_at,opened_at,clicked_at,unsubscribed_at,page_visited_at,email_submitted_at,session_id",
+      { count: "exact" },
     )
-    .order("created_at", { ascending: false })
-    .limit(500);
+    .order("created_at", { ascending: false });
+  if (campaignFilter) leadsQuery = leadsQuery.eq("campaign_id", campaignFilter);
   if (batchDate) leadsQuery = leadsQuery.eq("batch_date", batchDate);
   if (batchDay) leadsQuery = leadsQuery.eq("batch_day", batchDay);
   if (batchTime) leadsQuery = leadsQuery.eq("batch_time_us", batchTime);
@@ -55,7 +71,7 @@ export default async function OutreachPage({
   else if (stage === "bounced") leadsQuery = leadsQuery.eq("queue_status", "bounced");
   else if (stage === "unsubscribed") leadsQuery = leadsQuery.not("unsubscribed_at", "is", null);
 
-  const { data: leads, error } = await leadsQuery;
+  const { data: leads, count: totalLeads, error } = await leadsQuery.range(from, to);
   if (error) return <p role="alert" className="panel empty error">Could not load outreach leads. Please refresh.</p>;
 
   const sessionIds = (leads ?? []).map((lead) => lead.session_id).filter((id): id is string => Boolean(id));
@@ -73,13 +89,42 @@ export default async function OutreachPage({
     session: lead.session_id ? sessionsById.get(lead.session_id) ?? null : null,
   }));
 
-  const sent = rows.filter((r) => r.sent_at).length;
-  const delivered = rows.filter((r) => r.delivered_at).length;
-  const opened = rows.filter((r) => r.opened_at).length;
-  const clicked = rows.filter((r) => r.clicked_at).length;
-  const submitted = rows.filter((r) => r.email_submitted_at).length;
-  const unsubscribed = rows.filter((r) => r.unsubscribed_at).length;
-  const bounced = rows.filter((r) => r.queue_status === "bounced").length;
+  // KPIs must reflect every lead matching the current filters, not just the current page —
+  // same campaign/date/day/time/stage filters as leadsQuery, as separate head-only counts.
+  function baseFilteredQuery() {
+    let q = db.from("outreach_leads").select("id", { count: "exact", head: true });
+    if (campaignFilter) q = q.eq("campaign_id", campaignFilter);
+    if (batchDate) q = q.eq("batch_date", batchDate);
+    if (batchDay) q = q.eq("batch_day", batchDay);
+    if (batchTime) q = q.eq("batch_time_us", batchTime);
+    if (stage === "sent") q = q.not("sent_at", "is", null).is("opened_at", null);
+    else if (stage === "opened") q = q.not("opened_at", "is", null).is("clicked_at", null);
+    else if (stage === "clicked") q = q.not("clicked_at", "is", null).is("page_visited_at", null);
+    else if (stage === "visited") q = q.not("page_visited_at", "is", null).is("email_submitted_at", null);
+    else if (stage === "submitted") q = q.not("email_submitted_at", "is", null);
+    else if (stage === "bounced") q = q.eq("queue_status", "bounced");
+    else if (stage === "unsubscribed") q = q.not("unsubscribed_at", "is", null);
+    return q;
+  }
+  function filteredCount<T>(extra: (q: ReturnType<typeof baseFilteredQuery>) => T): T {
+    return extra(baseFilteredQuery());
+  }
+  const [sentRes, deliveredRes, openedRes, clickedRes, submittedRes, unsubscribedRes, bouncedRes] = await Promise.all([
+    filteredCount((q) => q.not("sent_at", "is", null)),
+    filteredCount((q) => q.not("delivered_at", "is", null)),
+    filteredCount((q) => q.not("opened_at", "is", null)),
+    filteredCount((q) => q.not("clicked_at", "is", null)),
+    filteredCount((q) => q.not("email_submitted_at", "is", null)),
+    filteredCount((q) => q.not("unsubscribed_at", "is", null)),
+    filteredCount((q) => q.eq("queue_status", "bounced")),
+  ]);
+  const sent = sentRes.count ?? 0;
+  const delivered = deliveredRes.count ?? 0;
+  const opened = openedRes.count ?? 0;
+  const clicked = clickedRes.count ?? 0;
+  const submitted = submittedRes.count ?? 0;
+  const unsubscribed = unsubscribedRes.count ?? 0;
+  const bounced = bouncedRes.count ?? 0;
   // Rate denominator prefers delivered (what actually reached an inbox); falls back to sent
   // when nothing's been marked delivered yet (e.g. webhook hasn't landed any events).
   const base = delivered || sent || 1;
@@ -120,9 +165,22 @@ export default async function OutreachPage({
           <div className="panel-head">
             <div>
               <h2>Outreach leads</h2>
-              <p>{rows.length} leads</p>
+              <p>
+                {totalLeads
+                  ? `Showing ${Math.min(from + 1, totalLeads)}-${Math.min(to + 1, totalLeads)} of ${totalLeads} leads`
+                  : "0 leads"}
+              </p>
             </div>
             <form className="filters" method="get" action="/outreach#results">
+              <label>
+                Country / Campaign
+                <select name="campaign" defaultValue={campaignFilter}>
+                  <option value="">Any</option>
+                  {(campaigns ?? []).map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+              </label>
               <label>
                 Date
                 <input type="date" name="date" defaultValue={batchDate} />
@@ -137,10 +195,10 @@ export default async function OutreachPage({
                 </select>
               </label>
               <label>
-                US time slot
+                Send time slot
                 <select name="time" defaultValue={batchTime}>
                   <option value="">Any</option>
-                  {["08:00 AM ET", "08:45 AM ET", "09:30 AM ET", "10:15 AM ET", "11:00 AM ET", "11:45 AM ET"].map((t) => (
+                  {timeOptions.map((t) => (
                     <option key={t} value={t}>{t}</option>
                   ))}
                 </select>
@@ -159,12 +217,40 @@ export default async function OutreachPage({
                 </select>
               </label>
               <button type="submit" className="primary">Filter</button>
-              {(batchDate || batchDay || batchTime || stage) && (
+              {(campaignFilter || batchDate || batchDay || batchTime || stage) && (
                 <Link className="quiet-link" href="/outreach#results">Clear</Link>
               )}
             </form>
           </div>
           <OutreachTable rows={rows} />
+          {(() => {
+            const totalPages = Math.max(1, Math.ceil((totalLeads ?? 0) / PAGE_SIZE));
+            const linkFor = (p: number) => {
+              const params = new URLSearchParams();
+              if (campaignFilter) params.set("campaign", campaignFilter);
+              if (batchDate) params.set("date", batchDate);
+              if (batchDay) params.set("day", batchDay);
+              if (batchTime) params.set("time", batchTime);
+              if (stage) params.set("stage", stage);
+              params.set("page", String(p));
+              return `/outreach?${params.toString()}#results`;
+            };
+            return (
+              <nav className="filters" aria-label="Outreach leads pagination" style={{ marginTop: "0.75rem" }}>
+                {page > 1 ? (
+                  <Link className="secondary" href={linkFor(page - 1)}>Previous</Link>
+                ) : (
+                  <span className="secondary" aria-disabled="true">Previous</span>
+                )}
+                <span className="modal-sub">Page {page} of {totalPages}</span>
+                {page < totalPages ? (
+                  <Link className="secondary" href={linkFor(page + 1)}>Next</Link>
+                ) : (
+                  <span className="secondary" aria-disabled="true">Next</span>
+                )}
+              </nav>
+            );
+          })()}
         </section>
     </DashboardShell>
   );
