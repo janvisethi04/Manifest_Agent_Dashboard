@@ -793,3 +793,105 @@ html:has(.session-dialog[open]) { overflow: hidden; }
   .filters { flex-wrap: wrap; }
   .filters .search { flex: 1 1 155px; }
 }
+
+/* The editor lives in a narrow column even on some desktop layouts. */
+.admin-edit {
+  container-type: inline-size;
+  min-width: 0;
+}
+.admin-edit h2 { margin-bottom: 0.45rem; }
+.admin-edit .modal-sub {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.admin-edit form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  border-top: 1px solid var(--line);
+  margin-top: 1.35rem;
+  padding-top: 1.25rem;
+}
+.admin-edit h3 {
+  margin: 0;
+  color: var(--gold);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+.admin-edit label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.4rem;
+  min-width: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+.admin-edit :is(input, textarea) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.68rem 0.8rem;
+  border: 1px solid #765467;
+  border-radius: 10px;
+  background: #170f19;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.45;
+}
+.admin-edit textarea { min-height: 6rem; resize: vertical; }
+.admin-edit :is(input, textarea)::placeholder { color: #bba5b3; opacity: 1; }
+.admin-edit input[type="file"] {
+  padding: 0.45rem;
+  font-size: 0.87rem;
+  border-style: dashed;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.admin-edit button, .admin-edit input::file-selector-button {
+  min-height: 42px;
+  padding: 0.65rem 0.95rem;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.admin-edit .btn-call {
+  background: linear-gradient(110deg, #ffdfac, #fac399);
+  color: #291520;
+}
+.admin-edit .btn-ghost, .admin-edit input::file-selector-button {
+  background: #432737;
+  border-color: #845564;
+  color: #ffe1cd;
+}
+.admin-edit input::file-selector-button { margin-right: 0.7rem; min-height: 36px; }
+.admin-edit button:enabled:hover, .admin-edit input::file-selector-button:hover { filter: brightness(1.12); }
+.admin-edit button:disabled {
+  background: #3a2b36;
+  color: #c4afbb;
+  border-color: var(--line);
+  cursor: not-allowed;
+}
+.admin-edit .modal-actions { display: flex; flex-wrap: wrap; gap: 0.65rem; }
+.admin-edit [role="status"] {
+  margin-top: 1rem;
+  padding: 0.8rem;
+  border-radius: 10px;
+  background: #432737;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+@container (min-width: 25rem) {
+  .admin-edit .practice-fields { grid-template-columns: minmax(0, 1fr) 8rem; }
+  .admin-edit .practice-fields :is(h3, .modal-actions) { grid-column: 1 / -1; }
+}
+@container (max-width: 21rem) {
+  .admin-edit button { width: 100%; }
+}
