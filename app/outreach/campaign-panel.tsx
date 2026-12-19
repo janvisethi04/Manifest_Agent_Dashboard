@@ -34,17 +34,57 @@ function resolveColumn(headers: string[], aliases: string[]) {
   return headers.find((header) => aliases.includes(header.trim().toLowerCase()));
 }
 
-function nextBatchDisplay(campaign: Campaign) {
+function windowDisplay(campaign: Campaign) {
+  const pad = (h: number) => String(h % 24).padStart(2, "0");
+  return `${pad(campaign.window_start_hour)}:00–${pad(campaign.window_end_hour)}:00`;
+}
+
+function tzAbbrev(timezone: string, at: Date) {
+  const part = new Intl.DateTimeFormat("en-US", { timeZone: timezone, timeZoneName: "short" })
+    .formatToParts(at)
+    .find((p) => p.type === "timeZoneName");
+  return part?.value ?? timezone.split("/").pop() ?? timezone;
+}
+
+function localHour24(timezone: string, at: Date) {
+  return Number(new Intl.DateTimeFormat("en-US", { timeZone: timezone, hour: "2-digit", hourCycle: "h23" }).format(at));
+}
+
+function formatHour12(hour24: number) {
+  const period = hour24 >= 12 ? "PM" : "AM";
+  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+  return `${hour12}:00 ${period}`;
+}
+
+function nextBatchDisplay(campaign: Campaign, progress: { sent: number; total: number } | undefined) {
+  const sent = progress?.sent ?? 0;
+  const total = progress?.total ?? 0;
+  if (total > 0 && sent === total) return "Completed";
   if (campaign.status !== "active") return "Paused";
-  if (!campaign.last_batch_at) return "Next tick (window permitting)";
-  const next = new Date(new Date(campaign.last_batch_at).getTime() + campaign.interval_minutes * 60_000);
-  const clock = new Intl.DateTimeFormat("en-US", {
-    timeZone: campaign.timezone,
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  }).format(next);
-  return `~${clock} ${campaign.timezone.split("/").pop()}`;
+
+  const now = new Date();
+  const hour24 = localHour24(campaign.timezone, now);
+  const insideWindow = hour24 >= campaign.window_start_hour && hour24 < campaign.window_end_hour;
+
+  // Once a batch has already gone out *this window*, the next one follows the interval —
+  // that calculation is unaffected by this change. Otherwise (never sent, or the window
+  // already closed for the day) show the next time the window itself opens, not a vague
+  // "window permitting" placeholder.
+  if (campaign.last_batch_at && insideWindow) {
+    const next = new Date(new Date(campaign.last_batch_at).getTime() + campaign.interval_minutes * 60_000);
+    const clock = new Intl.DateTimeFormat("en-US", {
+      timeZone: campaign.timezone,
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    }).format(next);
+    return `~${clock} ${tzAbbrev(campaign.timezone, next)}`;
+  }
+
+  // Window hasn't closed yet today (either still ahead, or we're inside it right now with
+  // nothing sent yet) -> next occurrence is today's window_start_hour; otherwise tomorrow's.
+  const dayLabel = hour24 < campaign.window_end_hour ? "Today" : "Tomorrow";
+  return `${dayLabel} ${formatHour12(campaign.window_start_hour)} ${tzAbbrev(campaign.timezone, now)}`;
 }
 
 // Minimal CSV parser: comma-separated, supports double-quoted fields with embedded commas
@@ -189,6 +229,7 @@ export default function CampaignPanel({
                 <th>Status</th>
                 <th>Batch size / interval</th>
                 <th>Timezone</th>
+                <th>Window</th>
                 <th>Progress</th>
                 <th>Last batch</th>
                 <th>Next batch</th>
@@ -202,9 +243,10 @@ export default function CampaignPanel({
                   <td><span className={`tag ${campaign.status === "active" ? "completed" : "pending"}`}>{campaign.status}</span></td>
                   <td>{campaign.batch_size} / {campaign.interval_minutes}min</td>
                   <td>{TIMEZONE_LABELS[campaign.timezone as (typeof CAMPAIGN_TIMEZONES)[number]] ?? campaign.timezone}</td>
+                  <td>{windowDisplay(campaign)}</td>
                   <td>Sent: {progress[campaign.id]?.sent ?? 0} / {progress[campaign.id]?.total ?? 0}</td>
                   <td>{campaign.last_batch_at ? new Date(campaign.last_batch_at).toLocaleString() : "Never"}</td>
-                  <td>{nextBatchDisplay(campaign)}</td>
+                  <td>{nextBatchDisplay(campaign, progress[campaign.id])}</td>
                   <td>
                     <button
                       type="button"
