@@ -35,11 +35,10 @@ export default function AdminEditPanel({ sessionId }: { sessionId: string }) {
   }
 
   return (
-    <section className="panel padded">
+    <section className="panel padded admin-edit">
       <h2>Admin edit (this session only)</h2>
       <p className="modal-sub">
-        Changes here are saved for this user and session and show up on their own dashboard
-        the next time they load it — they are not notified.
+        Changes appear on this user’s dashboard the next time they open it. No notification is sent.
       </p>
 
       <form
@@ -50,7 +49,7 @@ export default function AdminEditPanel({ sessionId }: { sessionId: string }) {
           );
         }}
       >
-        <label htmlFor="affirmationOverride">Override board affirmation</label>
+        <h3><label style={{ fontSize: "inherit" }} htmlFor="affirmationOverride">Override board affirmation</label></h3>
         <textarea
           id="affirmationOverride"
           className="field-textarea"
@@ -89,7 +88,7 @@ export default function AdminEditPanel({ sessionId }: { sessionId: string }) {
           );
         }}
       >
-        <label htmlFor="boardPngUpload">Replace board image (upload PNG)</label>
+        <h3><label style={{ fontSize: "inherit" }} htmlFor="boardPngUpload">Replace board image (PNG)</label></h3>
         <input
           id="boardPngUpload"
           ref={pngInputRef}
@@ -105,6 +104,7 @@ export default function AdminEditPanel({ sessionId }: { sessionId: string }) {
       </form>
 
       <form
+        className="practice-fields"
         onSubmit={(event) => {
           event.preventDefault();
           run(
@@ -114,22 +114,28 @@ export default function AdminEditPanel({ sessionId }: { sessionId: string }) {
           );
         }}
       >
-        <label htmlFor="adminPracticeTitle">Add daily practice item</label>
-        <input
-          id="adminPracticeTitle"
-          className="field-textarea"
-          value={practiceTitle}
-          onChange={(event) => setPracticeTitle(event.currentTarget.value)}
-          placeholder="Practice title"
-          maxLength={140}
-        />
-        <input
-          className="field-textarea"
-          value={practiceDuration}
-          onChange={(event) => setPracticeDuration(event.currentTarget.value)}
-          placeholder="Duration (e.g. 5 min)"
-          maxLength={24}
-        />
+        <h3>Daily practice</h3>
+        <label>
+          Practice title
+          <input
+            id="adminPracticeTitle"
+            className="field-textarea"
+            value={practiceTitle}
+            onChange={(event) => setPracticeTitle(event.currentTarget.value)}
+            placeholder="Practice title"
+            maxLength={140}
+          />
+        </label>
+        <label>
+          Duration
+          <input
+            className="field-textarea"
+            value={practiceDuration}
+            onChange={(event) => setPracticeDuration(event.currentTarget.value)}
+            placeholder="Duration (e.g. 5 min)"
+            maxLength={24}
+          />
+        </label>
         <div className="modal-actions">
           <button className="btn-call" type="submit" disabled={pending || !practiceTitle.trim()}>
             Add practice item
@@ -151,29 +157,38 @@ export default function AdminEditPanel({ sessionId }: { sessionId: string }) {
           );
         }}
       >
-        <label htmlFor="adminRecoTitle">Add recommendation</label>
-        <input
-          id="adminRecoTitle"
-          className="field-textarea"
-          value={recoTitle}
-          onChange={(event) => setRecoTitle(event.currentTarget.value)}
-          placeholder="Title"
-          maxLength={140}
-        />
-        <input
-          className="field-textarea"
-          value={recoUrl}
-          onChange={(event) => setRecoUrl(event.currentTarget.value)}
-          placeholder="Link (https://…)"
-          maxLength={2000}
-        />
-        <input
-          className="field-textarea"
-          value={recoWhy}
-          onChange={(event) => setRecoWhy(event.currentTarget.value)}
-          placeholder="Why it fits (optional)"
-          maxLength={240}
-        />
+        <h3>Recommendation</h3>
+        <label>
+          Title
+          <input
+            id="adminRecoTitle"
+            className="field-textarea"
+            value={recoTitle}
+            onChange={(event) => setRecoTitle(event.currentTarget.value)}
+            placeholder="Title"
+            maxLength={140}
+          />
+        </label>
+        <label>
+          Link
+          <input
+            className="field-textarea"
+            value={recoUrl}
+            onChange={(event) => setRecoUrl(event.currentTarget.value)}
+            placeholder="Link (https://…)"
+            maxLength={2000}
+          />
+        </label>
+        <label>
+          Why it fits (optional)
+          <input
+            className="field-textarea"
+            value={recoWhy}
+            onChange={(event) => setRecoWhy(event.currentTarget.value)}
+            placeholder="Why it fits (optional)"
+            maxLength={240}
+          />
+        </label>
         <div className="modal-actions">
           <button
             className="btn-call"
