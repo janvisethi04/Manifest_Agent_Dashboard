@@ -20,15 +20,49 @@ export async function createCampaign(formData: FormData) {
   const name = String(formData.get("name") || "").trim().slice(0, 200);
   const templateId = Number.parseInt(String(formData.get("templateId") || ""), 10);
   const timezone = String(formData.get("timezone") || "");
+  const windowStartHour = Number.parseInt(String(formData.get("windowStartHour") || "8"), 10);
+  const windowEndHour = Number.parseInt(String(formData.get("windowEndHour") || "12"), 10);
   if (!name || !Number.isFinite(templateId)) throw new Error("Name and Brevo template ID are required");
   if (!CAMPAIGN_TIMEZONES.includes(timezone as (typeof CAMPAIGN_TIMEZONES)[number])) {
     throw new Error("Choose a valid timezone");
   }
+  if (
+    !Number.isInteger(windowStartHour) || !Number.isInteger(windowEndHour) ||
+    windowStartHour < 0 || windowStartHour > 23 || windowEndHour < 1 || windowEndHour > 24 ||
+    windowStartHour >= windowEndHour
+  ) {
+    throw new Error("Send window must be two hours (0-24) with start before end");
+  }
   const { error } = await database()
     .from("outreach_campaigns")
-    .insert({ name, brevo_template_id: templateId, timezone });
+    .insert({
+      name, brevo_template_id: templateId, timezone,
+      window_start_hour: windowStartHour, window_end_hour: windowEndHour,
+    });
   if (error) throw new Error("Could not create campaign");
   revalidatePath("/outreach");
+}
+
+// Bypasses the window/interval gates for this one campaign via tick's ?force= param, so a
+// freshly-created test campaign can be verified immediately instead of waiting for its real
+// send window. Calls the route in-process (same origin, server-side) rather than duplicating
+// its claim+send logic here.
+export async function sendTestNow(campaignId: string) {
+  await requireAdmin();
+  if (!z.uuid().safeParse(campaignId).success) throw new Error("Invalid campaign");
+  const base = process.env.MANIFEST_DASHBOARD_URL || process.env.VERCEL_URL
+    ? `https://${process.env.MANIFEST_DASHBOARD_URL || process.env.VERCEL_URL}`
+    : "http://localhost:3000";
+  const response = await fetch(`${base}/api/outreach/tick?force=${campaignId}`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${process.env.CRON_SECRET || ""}` },
+    cache: "no-store",
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body?.error || `Tick failed (${response.status})`);
+  revalidatePath("/outreach");
+  const result = body?.results?.find((r: { campaign: string }) => r.campaign === campaignId);
+  return result ?? { campaign: campaignId, skipped: "no_pending_leads" };
 }
 
 export async function setCampaignStatus(campaignId: string, status: "active" | "paused") {
