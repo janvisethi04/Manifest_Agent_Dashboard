@@ -89,14 +89,6 @@ export default function JourneyTimeline({
             <dt>Entered at</dt>
             <dd>{dateTag(enteredAt)}</dd>
           </div>
-          <div>
-            <dt>Funnel status</dt>
-            <dd>
-              <span className={`tag ${funnelStatus}`}>
-                {funnelStatus === "active" ? "In progress" : funnelStatus}
-              </span>
-            </dd>
-          </div>
         </dl>
       </section>
 
@@ -128,7 +120,7 @@ export default function JourneyTimeline({
             <dt>Outcome</dt>
             <dd>
               <span className={`tag ${voiceStatus === "completed" ? "completed" : voiceStatus === "interrupted" ? "interrupted" : "pending"}`}>
-                {dropOffReason ? VOICE_OUTCOME_LABELS[dropOffReason] || dropOffReason : voiceStatus === "active" ? "In progress" : "Not started"}
+                {dropOffReason ? VOICE_OUTCOME_LABELS[dropOffReason] || dropOffReason : voiceStatus === "completed" ? "Completed" : voiceStatus === "interrupted" ? "Interrupted" : funnelStatus === "active" ? "In progress" : "Not started"}
               </span>
             </dd>
           </div>
