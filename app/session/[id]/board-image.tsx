@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 
-export default function BoardImage({ profileId, sessionId }: { profileId: string; sessionId: string }) {
+export default function BoardImage({ sessionId }: { sessionId: string }) {
   const [failed, setFailed] = useState(false);
-  const src = `/api/admin/board-image?${new URLSearchParams({ profile_id: profileId, call_id: sessionId })}`;
+  const src = `/api/admin/board-image?${new URLSearchParams({ call_id: sessionId })}`;
 
   if (failed) {
     return <p className="modal-sub">Board image couldn&apos;t be loaded for this session yet.</p>;

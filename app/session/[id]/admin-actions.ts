@@ -7,7 +7,7 @@ function agentBase() {
   return (process.env.MANIFEST_AGENT_BASE_URL || "").replace(/\/$/, "");
 }
 
-async function callAdminApi(path: string, init: RequestInit) {
+async function callAdminApi(path: string, init: RequestInit = {}) {
   if (!(await currentAdmin())) throw new Error("Not authorized");
   const base = agentBase();
   const key = process.env.MANIFEST_ADMIN_API_KEY;
@@ -24,14 +24,22 @@ async function callAdminApi(path: string, init: RequestInit) {
   return response.json().catch(() => ({}));
 }
 
-export async function overrideBoardAffirmation(
-  sessionId: string,
-  profileId: string,
-  affirmation: string,
-) {
+/** The Admin Dashboard only knows a user by email + the voice call's UUID (sessionId).
+ * Manifest_Agent's real internal profile_id is derived from a browser cookie token
+ * ("visit_" + sha256(token)) — a completely different id, so email can never be used
+ * directly as profile_id. This always resolves the real one via the call_id instead. */
+async function resolveProfileId(sessionId: string): Promise<string> {
+  const data = (await callAdminApi(`/api/admin/resolve/${encodeURIComponent(sessionId)}`)) as {
+    profile_id?: string;
+  };
+  if (!data.profile_id) throw new Error("Could not resolve this session to a profile.");
+  return data.profile_id;
+}
+
+export async function overrideBoardAffirmation(sessionId: string, affirmation: string) {
+  const profileId = await resolveProfileId(sessionId);
   const current = (await callAdminApi(
     `/api/admin/dashboard-data/${encodeURIComponent(profileId)}?call_id=${encodeURIComponent(sessionId)}`,
-    { method: "GET" },
   )) as { board_data?: Record<string, unknown> };
   const board_data = { ...(current.board_data || {}), affirmation };
   await callAdminApi(`/api/admin/board/${encodeURIComponent(profileId)}`, {
@@ -41,8 +49,9 @@ export async function overrideBoardAffirmation(
   revalidatePath(`/session/${sessionId}`);
 }
 
-export async function overrideBoardPng(sessionId: string, profileId: string, file: File) {
+export async function overrideBoardPng(sessionId: string, file: File) {
   if (file.size > 6_000_000) throw new Error("Image is too large (max 6MB).");
+  const profileId = await resolveProfileId(sessionId);
   const base64 = Buffer.from(await file.arrayBuffer()).toString("base64");
   await callAdminApi(`/api/admin/board/${encodeURIComponent(profileId)}`, {
     method: "PUT",
@@ -51,7 +60,8 @@ export async function overrideBoardPng(sessionId: string, profileId: string, fil
   revalidatePath(`/session/${sessionId}`);
 }
 
-export async function clearBoardOverride(sessionId: string, profileId: string) {
+export async function clearBoardOverride(sessionId: string) {
+  const profileId = await resolveProfileId(sessionId);
   await callAdminApi(
     `/api/admin/board/${encodeURIComponent(profileId)}?call_id=${encodeURIComponent(sessionId)}`,
     { method: "DELETE" },
@@ -59,12 +69,8 @@ export async function clearBoardOverride(sessionId: string, profileId: string) {
   revalidatePath(`/session/${sessionId}`);
 }
 
-export async function addAdminPractice(
-  sessionId: string,
-  profileId: string,
-  title: string,
-  duration: string,
-) {
+export async function addAdminPractice(sessionId: string, title: string, duration: string) {
+  const profileId = await resolveProfileId(sessionId);
   await callAdminApi(`/api/admin/practice/${encodeURIComponent(profileId)}`, {
     method: "POST",
     body: JSON.stringify({ title, duration }),
@@ -74,11 +80,11 @@ export async function addAdminPractice(
 
 export async function addAdminRecommendation(
   sessionId: string,
-  profileId: string,
   title: string,
   url: string,
   whyItFits: string,
 ) {
+  const profileId = await resolveProfileId(sessionId);
   await callAdminApi(`/api/admin/recommendations/${encodeURIComponent(profileId)}`, {
     method: "POST",
     body: JSON.stringify({ title, url, why_it_fits: whyItFits }),

@@ -116,7 +116,7 @@ export default async function SessionPage({
             </p>
             {session.board_status === "public" && (
               <>
-                <BoardImage profileId={participant.email.toLowerCase()} sessionId={id} />
+                <BoardImage sessionId={id} />
                 {session.coach_url && (
                   <div className="board-actions">
                     <a
@@ -132,7 +132,7 @@ export default async function SessionPage({
               </>
             )}
           </section>
-          <AdminEditPanel sessionId={id} profileId={participant.email.toLowerCase()} />
+          <AdminEditPanel sessionId={id} />
         </div>
         <section className="panel padded">
           <h2>Conversation</h2>

@@ -9,13 +9,7 @@ import {
   overrideBoardPng,
 } from "./admin-actions";
 
-export default function AdminEditPanel({
-  sessionId,
-  profileId,
-}: {
-  sessionId: string;
-  profileId: string;
-}) {
+export default function AdminEditPanel({ sessionId }: { sessionId: string }) {
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
   const [affirmation, setAffirmation] = useState("");
@@ -52,7 +46,7 @@ export default function AdminEditPanel({
         onSubmit={(event) => {
           event.preventDefault();
           run("Affirmation override", () =>
-            overrideBoardAffirmation(sessionId, profileId, affirmation),
+            overrideBoardAffirmation(sessionId, affirmation),
           );
         }}
       >
@@ -74,7 +68,7 @@ export default function AdminEditPanel({
             className="btn-ghost"
             type="button"
             disabled={pending}
-            onClick={() => run("Clear override", () => clearBoardOverride(sessionId, profileId))}
+            onClick={() => run("Clear override", () => clearBoardOverride(sessionId))}
           >
             Clear override
           </button>
@@ -87,7 +81,7 @@ export default function AdminEditPanel({
           if (!pngFile) return;
           run(
             "Board image replacement",
-            () => overrideBoardPng(sessionId, profileId, pngFile),
+            () => overrideBoardPng(sessionId, pngFile),
             () => {
               setPngFile(null);
               if (pngInputRef.current) pngInputRef.current.value = "";
@@ -115,7 +109,7 @@ export default function AdminEditPanel({
           event.preventDefault();
           run(
             "Daily practice item",
-            () => addAdminPractice(sessionId, profileId, practiceTitle, practiceDuration),
+            () => addAdminPractice(sessionId, practiceTitle, practiceDuration),
             () => setPracticeTitle(""),
           );
         }}
@@ -148,7 +142,7 @@ export default function AdminEditPanel({
           event.preventDefault();
           run(
             "Recommendation",
-            () => addAdminRecommendation(sessionId, profileId, recoTitle, recoUrl, recoWhy),
+            () => addAdminRecommendation(sessionId, recoTitle, recoUrl, recoWhy),
             () => {
               setRecoTitle("");
               setRecoUrl("");
