@@ -63,10 +63,11 @@ export default async function OutreachPage({
   if (batchDate) leadsQuery = leadsQuery.eq("batch_date", batchDate);
   if (batchDay) leadsQuery = leadsQuery.eq("batch_day", batchDay);
   if (batchTime) leadsQuery = leadsQuery.eq("batch_time_us", batchTime);
-  if (stage === "sent") leadsQuery = leadsQuery.not("sent_at", "is", null).is("opened_at", null);
-  else if (stage === "opened") leadsQuery = leadsQuery.not("opened_at", "is", null).is("clicked_at", null);
-  else if (stage === "clicked") leadsQuery = leadsQuery.not("clicked_at", "is", null).is("page_visited_at", null);
-  else if (stage === "visited") leadsQuery = leadsQuery.not("page_visited_at", "is", null).is("email_submitted_at", null);
+  if (stage === "sent") leadsQuery = leadsQuery.eq("queue_status", "sent");
+  else if (stage === "delivered") leadsQuery = leadsQuery.not("delivered_at", "is", null);
+  else if (stage === "opened") leadsQuery = leadsQuery.not("opened_at", "is", null);
+  else if (stage === "clicked") leadsQuery = leadsQuery.not("clicked_at", "is", null);
+  else if (stage === "visited") leadsQuery = leadsQuery.not("page_visited_at", "is", null);
   else if (stage === "submitted") leadsQuery = leadsQuery.not("email_submitted_at", "is", null);
   else if (stage === "bounced") leadsQuery = leadsQuery.eq("queue_status", "bounced");
   else if (stage === "unsubscribed") leadsQuery = leadsQuery.not("unsubscribed_at", "is", null);
@@ -99,10 +100,11 @@ export default async function OutreachPage({
     if (batchDate) q = q.eq("batch_date", batchDate);
     if (batchDay) q = q.eq("batch_day", batchDay);
     if (batchTime) q = q.eq("batch_time_us", batchTime);
-    if (stage === "sent") q = q.not("sent_at", "is", null).is("opened_at", null);
-    else if (stage === "opened") q = q.not("opened_at", "is", null).is("clicked_at", null);
-    else if (stage === "clicked") q = q.not("clicked_at", "is", null).is("page_visited_at", null);
-    else if (stage === "visited") q = q.not("page_visited_at", "is", null).is("email_submitted_at", null);
+    if (stage === "sent") q = q.eq("queue_status", "sent");
+    else if (stage === "delivered") q = q.not("delivered_at", "is", null);
+    else if (stage === "opened") q = q.not("opened_at", "is", null);
+    else if (stage === "clicked") q = q.not("clicked_at", "is", null);
+    else if (stage === "visited") q = q.not("page_visited_at", "is", null);
     else if (stage === "submitted") q = q.not("email_submitted_at", "is", null);
     else if (stage === "bounced") q = q.eq("queue_status", "bounced");
     else if (stage === "unsubscribed") q = q.not("unsubscribed_at", "is", null);
@@ -173,7 +175,12 @@ export default async function OutreachPage({
                   : "0 leads"}
               </p>
             </div>
-            <form className="filters" method="get" action="/outreach#results">
+            <form
+              key={`${campaignFilter}|${batchDate}|${batchDay}|${batchTime}|${stage}`}
+              className="filters"
+              method="get"
+              action="/outreach#results"
+            >
               <label>
                 Country / Campaign
                 <select name="campaign" defaultValue={campaignFilter}>
@@ -210,6 +217,7 @@ export default async function OutreachPage({
                 <select name="stage" defaultValue={stage}>
                   <option value="">Any</option>
                   <option value="sent">Sent</option>
+                  <option value="delivered">Delivered</option>
                   <option value="opened">Opened</option>
                   <option value="clicked">Clicked</option>
                   <option value="visited">Page visited</option>
