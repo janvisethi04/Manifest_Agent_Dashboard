@@ -49,6 +49,23 @@ export function emailLifecycle(lead: OutreachLead) {
   return "Sent";
 }
 
+export function engagementSignal(lead: OutreachLead): { label: "Human" | "Likely Bot"; tone: "completed" | "pending" } | null {
+  if (lead.email_submitted_at || lead.session_id) {
+    return { label: "Human", tone: "completed" };
+  }
+  const eventIso = lead.clicked_at || lead.opened_at;
+  if (!eventIso) return null;
+  const baselineIso = lead.delivered_at || lead.sent_at;
+  if (baselineIso) {
+    const deltaMs = new Date(eventIso).getTime() - new Date(baselineIso).getTime();
+    // Corporate email-security gateways auto-scan links within seconds of delivery without starting a session.
+    if (deltaMs <= 20_000) {
+      return { label: "Likely Bot", tone: "pending" };
+    }
+  }
+  return { label: "Human", tone: "completed" };
+}
+
 export function siteStage(lead: OutreachLead) {
   if (lead.email_submitted_at) return "Page Visited → Email Submitted";
   if (lead.page_visited_at) return "Page Visited → Not Submitted";
