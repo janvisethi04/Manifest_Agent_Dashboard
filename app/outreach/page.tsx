@@ -11,6 +11,27 @@ type Query = Record<string, string | string[] | undefined>;
 
 const PAGE_SIZE = 25;
 
+function OutreachTabs({ tab }: { tab: "leads" | "campaigns" }) {
+  return (
+    <nav className="outreach-tabs" aria-label="Outreach sections">
+      <Link
+        href="/outreach"
+        aria-current={tab === "leads" ? "page" : undefined}
+        className={tab === "leads" ? "active" : undefined}
+      >
+        Leads &amp; Performance
+      </Link>
+      <Link
+        href="/outreach?tab=campaigns"
+        aria-current={tab === "campaigns" ? "page" : undefined}
+        className={tab === "campaigns" ? "active" : undefined}
+      >
+        Campaigns &amp; Import
+      </Link>
+    </nav>
+  );
+}
+
 export default async function OutreachPage({
   searchParams,
 }: {
@@ -19,19 +40,36 @@ export default async function OutreachPage({
   if (!(await currentAdmin())) redirect("/");
   const query = await searchParams;
   const db = database();
+  const tab = query.tab === "campaigns" ? "campaigns" : "leads";
 
   const { data: campaigns } = await db
     .from("outreach_campaigns")
     .select("*")
     .order("created_at", { ascending: false });
 
+  // Per-campaign progress counts are only needed on the Campaigns tab — skip the extra
+  // round trips per campaign when rendering the Leads tab.
   const progressByCampaign = new Map<string, { sent: number; total: number }>();
-  for (const campaign of campaigns ?? []) {
-    const [{ count: total }, { count: sent }] = await Promise.all([
-      db.from("outreach_leads").select("id", { count: "exact", head: true }).eq("campaign_id", campaign.id),
-      db.from("outreach_leads").select("id", { count: "exact", head: true }).eq("campaign_id", campaign.id).not("sent_at", "is", null),
-    ]);
-    progressByCampaign.set(campaign.id, { sent: sent ?? 0, total: total ?? 0 });
+  if (tab === "campaigns") {
+    for (const campaign of campaigns ?? []) {
+      const [{ count: total }, { count: sent }] = await Promise.all([
+        db.from("outreach_leads").select("id", { count: "exact", head: true }).eq("campaign_id", campaign.id),
+        db.from("outreach_leads").select("id", { count: "exact", head: true }).eq("campaign_id", campaign.id).not("sent_at", "is", null),
+      ]);
+      progressByCampaign.set(campaign.id, { sent: sent ?? 0, total: total ?? 0 });
+    }
+  }
+
+  if (tab === "campaigns") {
+    return (
+      <DashboardShell active="outreach">
+        <OutreachTabs tab={tab} />
+        <CampaignPanel
+          campaigns={campaigns ?? []}
+          progress={Object.fromEntries(progressByCampaign)}
+        />
+      </DashboardShell>
+    );
   }
 
   const batchDate = typeof query.date === "string" ? query.date : "";
@@ -152,6 +190,7 @@ export default async function OutreachPage({
           <p>Isolated Brevo outreach campaign — never mixed with existing agent sessions.</p>
         </div>
       </div>
+      <OutreachTabs tab={tab} />
       <section className="metrics" aria-label="Outreach performance">
           {kpis.map(({ label, value, rate, kpiStage }) => {
             const isActive = stage === kpiStage;
@@ -173,10 +212,6 @@ export default async function OutreachPage({
             );
           })}
         </section>
-        <CampaignPanel
-          campaigns={campaigns ?? []}
-          progress={Object.fromEntries(progressByCampaign)}
-        />
         <section className="panel results-panel" id="results">
           <div className="panel-head">
             <div>
