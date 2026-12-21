@@ -57,6 +57,17 @@ export async function POST(request: Request) {
     const lead = matches?.[0];
     if (!lead) continue;
 
+    const { data: current } = await db
+      .from("outreach_leads")
+      .select("delivered_at, opened_at, clicked_at")
+      .eq("id", lead.id)
+      .maybeSingle();
+    const alreadyEngaged = Boolean(
+      (current as { delivered_at?: unknown; opened_at?: unknown; clicked_at?: unknown } | null)?.delivered_at ||
+        (current as { opened_at?: unknown } | null)?.opened_at ||
+        (current as { clicked_at?: unknown } | null)?.clicked_at,
+    );
+
     const update: Record<string, unknown> = {};
     let eventType: string | null = null;
     if (DELIVERED.has(event.event)) { eventType = "delivered"; update.delivered_at = new Date().toISOString(); }
@@ -73,7 +84,12 @@ export async function POST(request: Request) {
         update.page_visited_at = occurredAt;
       }
     }
-    else if (BOUNCED.has(event.event)) { eventType = "bounce"; update.queue_status = "bounced"; }
+    else if (BOUNCED.has(event.event)) {
+      eventType = "bounce";
+      // A bounce that arrives after the message was already delivered/opened/clicked is stale —
+      // e.g. a late soft_bounce retry notice — and must not regress a lead that genuinely arrived.
+      if (!alreadyEngaged) update.queue_status = "bounced";
+    }
     else if (UNSUBSCRIBED.has(event.event)) { eventType = "unsubscribed"; update.unsubscribed_at = new Date().toISOString(); }
     if (!eventType) continue;
 
