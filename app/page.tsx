@@ -190,11 +190,7 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
   const byId = new Map(matches.map((person) => [person.participant_id, person] as const));
   const selected = view === "users" && selectedUser ? byId.get(selectedUser) : undefined;
   const start = (page - 1) * pageSize;
-  // Participants (view=users) excludes anyone with no email yet (abandoned before the email
-  // step) — they're not a contactable person yet. byId/matches stay inclusive of them though,
-  // since "All sessions"/Completed/Boards still need to show and look up their sessions for
-  // mid-form drop-off tracking.
-  const visibleParticipants = matches.filter((person) => person.email);
+  const visibleParticipants = matches;
   const participants = visibleParticipants.slice(start, start + pageSize);
   let completedQuery = db.from("agent_sessions").select("id", { head: true, count: "exact" })
     .eq("agent", agent).eq("status", "completed");
@@ -261,7 +257,7 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
     return <time dateTime={value}>{displayDate.format(date)}</time>;
   }
   const totalSessions = directory.reduce((sum, person) => sum + Number(person.session_count), 0);
-  const totals = { users: directory.filter((p) => p.email).length, sessions: totalSessions, completed: completed.count, boards: boardCount };
+  const totals = { users: directory.length, sessions: totalSessions, completed: completed.count, boards: boardCount };
   const sessions = selected ? (userSessions ?? []).map((s) => ({ ...s, person: selected })) : activity;
   const back = url({}) + "#results";
   const showHistory = Boolean(selected);
@@ -270,8 +266,8 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
       {selected ? (
         <header className="page-heading">
           <Link className="back-link" href={back}><ArrowLeft size={16} /> Participants</Link>
-          <h1>{selected.user_name || selected.email}</h1>
-          {selected.user_name && <p>{selected.email}</p>}
+          <h1>{selected.user_name || selected.email || "Email not filled"}</h1>
+          {selected.user_name && <p>{selected.email || "Email not filled"}</p>}
         </header>
       ) : (
         <>
@@ -316,7 +312,7 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
               <tbody>{sessions.map((s) => (
                 <tr key={s.id}>
                   <td><Link className="record-link" href={"/session/" + s.id}>
-                    {showHistory ? "Session · " + s.id.slice(0, 8) : s.person.email || "No email yet"}
+                    {showHistory ? "Session · " + s.id.slice(0, 8) : s.person.email || "Email not filled"}
                     <span>Open session ›</span>
                   </Link></td>
                   {!showHistory && <td data-label="Name">{s.person.user_name || "—"}</td>}
@@ -338,10 +334,10 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
                 <tr key={person.participant_id}>
                   <td><Link className="record-link identity" href={destination}>
                     <b aria-hidden="true">{(person.user_name || person.email || "?").slice(0, 2).toUpperCase()}</b>
-                    <span>{person.email}</span>
+                    <span>{person.email || "Email not filled"}</span>
                   </Link></td>
                   <td data-label="Name">{person.user_name || "—"}</td>
-                  <td data-label="Sessions"><Link className="count-link" aria-label={"Open sessions for " + person.email} href={destination}>{person.session_count}<ChevronRight size={14} /></Link></td>
+                  <td data-label="Sessions"><Link className="count-link" aria-label={"Open sessions for " + (person.email || person.user_name || "participant")} href={destination}>{person.session_count}<ChevronRight size={14} /></Link></td>
                   <td data-label="Last activity">{timestamp(person.updated_at)}</td>
                   <td data-label="Status">{tag(participantStatus(person.latest_status, person.has_messages), participantStatuses)}</td>
                   <td data-label="Form & voice"><div className="progress-pair">
