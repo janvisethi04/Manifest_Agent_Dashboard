@@ -808,6 +808,26 @@ dd {
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
   }
+  & .metric-link {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    transition: border-color 140ms ease, background 140ms ease, transform 140ms ease;
+  }
+  & .metric-link:hover {
+    border-color: var(--tone);
+    transform: translateY(-1px);
+  }
+  & .metric-link:focus-visible {
+    outline: 2px solid var(--tone);
+    outline-offset: 2px;
+  }
+  & .metric-link[data-active="true"] {
+    border-color: var(--tone);
+    box-shadow: inset 0 0 0 1px var(--tone);
+    background: color-mix(in srgb, var(--tone) 10%, var(--card));
+  }
   & .metric:nth-child(2) { --tone: #c8baff; }
   & .metric:nth-child(3) { --tone: #a6d9ff; }
   & .metric:nth-child(4) { --tone: var(--gold); }

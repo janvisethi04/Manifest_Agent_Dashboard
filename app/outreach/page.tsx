@@ -92,22 +92,14 @@ export default async function OutreachPage({
     session: lead.session_id ? sessionsById.get(lead.session_id) ?? null : null,
   }));
 
-  // KPIs must reflect every lead matching the current filters, not just the current page —
-  // same campaign/date/day/time/stage filters as leadsQuery, as separate head-only counts.
+  // KPIs reflect the active campaign/date/day/time filters (ignoring `stage` itself so
+  // clicking one KPI card doesn't zero out the other 5 KPI cards you might switch to next).
   function baseFilteredQuery() {
     let q = db.from("outreach_leads").select("id", { count: "exact", head: true });
     if (campaignFilter) q = q.eq("campaign_id", campaignFilter);
     if (batchDate) q = q.eq("batch_date", batchDate);
     if (batchDay) q = q.eq("batch_day", batchDay);
     if (batchTime) q = q.eq("batch_time_us", batchTime);
-    if (stage === "sent") q = q.eq("queue_status", "sent");
-    else if (stage === "delivered") q = q.not("delivered_at", "is", null);
-    else if (stage === "opened") q = q.not("opened_at", "is", null);
-    else if (stage === "clicked") q = q.not("clicked_at", "is", null);
-    else if (stage === "visited") q = q.not("page_visited_at", "is", null);
-    else if (stage === "submitted") q = q.not("email_submitted_at", "is", null);
-    else if (stage === "bounced") q = q.eq("queue_status", "bounced");
-    else if (stage === "unsubscribed") q = q.not("unsubscribed_at", "is", null);
     return q;
   }
   function filteredCount<T>(extra: (q: ReturnType<typeof baseFilteredQuery>) => T): T {
@@ -134,13 +126,23 @@ export default async function OutreachPage({
   const base = delivered || sent || 1;
   const pct = (n: number) => `${((n / base) * 100).toFixed(1)}%`;
   const kpis = [
-    { label: "Delivered", value: delivered, rate: pct(delivered) },
-    { label: "Opens", value: opened, rate: pct(opened) },
-    { label: "Clicks", value: clicked, rate: pct(clicked) },
-    { label: "Conversions", value: submitted, rate: pct(submitted) },
-    { label: "Unsubscribes", value: unsubscribed, rate: pct(unsubscribed) },
-    { label: "Bounces", value: bounced, rate: pct(bounced) },
+    { label: "Delivered", value: delivered, rate: pct(delivered), kpiStage: "delivered" },
+    { label: "Opens", value: opened, rate: pct(opened), kpiStage: "opened" },
+    { label: "Clicks", value: clicked, rate: pct(clicked), kpiStage: "clicked" },
+    { label: "Conversions", value: submitted, rate: pct(submitted), kpiStage: "submitted" },
+    { label: "Unsubscribes", value: unsubscribed, rate: pct(unsubscribed), kpiStage: "unsubscribed" },
+    { label: "Bounces", value: bounced, rate: pct(bounced), kpiStage: "bounced" },
   ];
+  const kpiHref = (kpiStage: string) => {
+    const params = new URLSearchParams();
+    if (campaignFilter) params.set("campaign", campaignFilter);
+    if (batchDate) params.set("date", batchDate);
+    if (batchDay) params.set("day", batchDay);
+    if (batchTime) params.set("time", batchTime);
+    if (stage !== kpiStage) params.set("stage", kpiStage);
+    const qs = params.toString();
+    return qs ? `/outreach?${qs}#results` : "/outreach#results";
+  };
 
   return (
     <DashboardShell active="outreach">
@@ -151,15 +153,25 @@ export default async function OutreachPage({
         </div>
       </div>
       <section className="metrics" aria-label="Outreach performance">
-          {kpis.map(({ label, value, rate }) => (
-            <div key={label} className="metric">
-              <div>
-                <p>{label}</p>
-                <strong>{value}</strong>
-                <p>{rate}</p>
-              </div>
-            </div>
-          ))}
+          {kpis.map(({ label, value, rate, kpiStage }) => {
+            const isActive = stage === kpiStage;
+            return (
+              <Link
+                key={label}
+                href={kpiHref(kpiStage)}
+                className="metric metric-link"
+                data-active={isActive ? "true" : undefined}
+                aria-current={isActive ? "true" : undefined}
+                title={isActive ? `Clear ${label} filter` : `Filter leads by ${label}`}
+              >
+                <div>
+                  <p>{label}</p>
+                  <strong>{value}</strong>
+                  <p>{rate}</p>
+                </div>
+              </Link>
+            );
+          })}
         </section>
         <CampaignPanel
           campaigns={campaigns ?? []}
