@@ -11,3 +11,8 @@ export const CAMPAIGN_TIMEZONES = [
   "Australia/Sydney",
   "Asia/Singapore",
 ] as const;
+
+export const BREVO_TEMPLATES = [
+  { id: 420, label: "420 — Manifest Original" },
+  { id: 423, label: "423 — Manifest ConverseAI Light Theme Design" },
+] as const;

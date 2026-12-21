@@ -2,7 +2,13 @@
 
 import { useRef, useState, useTransition } from "react";
 import { createCampaign, importLeads, sendTestNow, setCampaignStatus } from "./actions";
-import { CAMPAIGN_TIMEZONES } from "./constants";
+import { BREVO_TEMPLATES, CAMPAIGN_TIMEZONES } from "./constants";
+
+function templateLabel(templateId: number | null) {
+  if (templateId == null) return "—";
+  const preset = BREVO_TEMPLATES.find((t) => t.id === templateId);
+  return preset ? preset.label : `Template #${templateId} (custom)`;
+}
 
 const TIMEZONE_LABELS: Record<(typeof CAMPAIGN_TIMEZONES)[number], string> = {
   "America/New_York": "US Eastern (New York)",
@@ -131,6 +137,7 @@ export default function CampaignPanel({
   const [pending, startTransition] = useTransition();
   const [testResult, setTestResult] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [templateChoice, setTemplateChoice] = useState<string>(String(BREVO_TEMPLATES[0].id));
 
   function runTestNow(campaignId: string) {
     setTestResult(null);
@@ -197,9 +204,24 @@ export default function CampaignPanel({
           <input name="name" type="text" required maxLength={200} />
         </label>
         <label>
-          Brevo template ID
-          <input name="templateId" type="number" required />
+          Brevo template
+          <select
+            name={templateChoice === "custom" ? undefined : "templateId"}
+            value={templateChoice}
+            onChange={(e) => setTemplateChoice(e.target.value)}
+          >
+            {BREVO_TEMPLATES.map((t) => (
+              <option key={t.id} value={t.id}>{t.label}</option>
+            ))}
+            <option value="custom">Custom (enter template ID)</option>
+          </select>
         </label>
+        {templateChoice === "custom" && (
+          <label>
+            Custom Brevo template ID
+            <input name="templateId" type="number" required />
+          </label>
+        )}
         <label>
           Country / timezone
           <select name="timezone" required defaultValue="America/New_York">
@@ -227,6 +249,7 @@ export default function CampaignPanel({
               <tr>
                 <th>Name</th>
                 <th>Status</th>
+                <th>Template</th>
                 <th>Batch size / interval</th>
                 <th>Timezone</th>
                 <th>Window</th>
@@ -241,6 +264,7 @@ export default function CampaignPanel({
                 <tr key={campaign.id}>
                   <td>{campaign.name}</td>
                   <td><span className={`tag ${campaign.status === "active" ? "completed" : "pending"}`}>{campaign.status}</span></td>
+                  <td>{templateLabel(campaign.brevo_template_id)}</td>
                   <td>{campaign.batch_size} / {campaign.interval_minutes}min</td>
                   <td>{TIMEZONE_LABELS[campaign.timezone as (typeof CAMPAIGN_TIMEZONES)[number]] ?? campaign.timezone}</td>
                   <td>{windowDisplay(campaign)}</td>
