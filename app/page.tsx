@@ -160,19 +160,6 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
   const current = sections.find((item) => item.id === query.view) ?? sections[0];
   const { id: view, label: title } = current;
   const db = database();
-  // Brevo outreach leads/sessions live exclusively in /outreach — never mix them into this
-  // tab. Collect the participant_ids behind any outreach-linked session and exclude them
-  // below exactly like hiddenParticipant, without touching agent_participant_directory.
-  const outreachParticipantIds = new Set<string>();
-  for (let offset = 0; ; offset += 500) {
-    const { data } = await db.from("agent_sessions")
-      .select("participant_id")
-      .eq("agent", agent)
-      .not("outreach_lead_id", "is", null)
-      .range(offset, offset + 499);
-    for (const row of data ?? []) outreachParticipantIds.add(row.participant_id);
-    if (!data || data.length < 500) break;
-  }
   // Filter before paging so hidden accounts never affect totals or page boundaries.
   const directory = [];
   const excluded: string[] = [];
@@ -190,7 +177,7 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
       // email step of the journey) — normalize to "" here so every downstream use
       // (search, hiddenParticipant, display) can treat email as a plain string.
       const person = { ...row, email: row.email || "" };
-      if ((person.email && hiddenParticipant(person.email)) || outreachParticipantIds.has(person.participant_id)) excluded.push(person.participant_id);
+      if (person.email && hiddenParticipant(person.email)) excluded.push(person.participant_id);
       else directory.push(person);
     }
     if (data.length < batch) break;
@@ -210,13 +197,13 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
   const visibleParticipants = matches.filter((person) => person.email);
   const participants = visibleParticipants.slice(start, start + pageSize);
   let completedQuery = db.from("agent_sessions").select("id", { head: true, count: "exact" })
-    .eq("agent", agent).eq("status", "completed").is("outreach_lead_id", null);
+    .eq("agent", agent).eq("status", "completed");
   if (excluded.length) completedQuery = completedQuery.not("participant_id", "in", "(" + excluded.join(",") + ")");
   const [completed, history] = await Promise.all([
     completedQuery,
     selected ? db.from("agent_sessions")
       .select("id,status,updated_at,board_status,coach_url")
-      .eq("agent", agent).eq("participant_id", selected.participant_id).is("outreach_lead_id", null)
+      .eq("agent", agent).eq("participant_id", selected.participant_id)
       .order("updated_at", { ascending: false }) : Promise.resolve({ data: [], error: null }),
   ]);
   const userSessions = history.data;
@@ -238,7 +225,7 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
     for (let offset = broadSearch ? 0 : start; ; offset += batch) {
       let request = db.from("agent_sessions")
         .select("id,participant_id,status,updated_at,board_status,coach_url", { count: "exact" })
-        .eq("agent", agent).is("outreach_lead_id", null)
+        .eq("agent", agent)
         .order("updated_at", { ascending: false }).order("id");
       if (view === "boards") request = request.eq("board_status", "public");
       if (view === "completed") request = request.eq("status", "completed");
