@@ -52,6 +52,10 @@ export async function POST(request: Request) {
   for (const campaign of campaigns ?? []) {
     const forced = campaign.id === forceCampaignId;
     const clock = campaignWallClock(campaign.timezone, now);
+    if (!forced && campaign.start_date && clock.date < campaign.start_date) {
+      results.push({ campaign: campaign.id, skipped: "before_start_date" });
+      continue;
+    }
     if (!forced && (clock.hour24 < campaign.window_start_hour || clock.hour24 >= campaign.window_end_hour)) {
       results.push({ campaign: campaign.id, skipped: "outside_window" });
       continue;

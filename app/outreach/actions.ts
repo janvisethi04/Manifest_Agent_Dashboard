@@ -22,6 +22,11 @@ export async function createCampaign(formData: FormData) {
   const timezone = String(formData.get("timezone") || "");
   const windowStartHour = Number.parseInt(String(formData.get("windowStartHour") || "8"), 10);
   const windowEndHour = Number.parseInt(String(formData.get("windowEndHour") || "12"), 10);
+  const startDateRaw = String(formData.get("startDate") || "").trim();
+  const startDate = startDateRaw ? startDateRaw : null;
+  if (startDate && !/^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
+    throw new Error("Start date must be YYYY-MM-DD");
+  }
   if (!name || !Number.isFinite(templateId)) throw new Error("Name and Brevo template ID are required");
   if (!CAMPAIGN_TIMEZONES.includes(timezone as (typeof CAMPAIGN_TIMEZONES)[number])) {
     throw new Error("Choose a valid timezone");
@@ -38,6 +43,7 @@ export async function createCampaign(formData: FormData) {
     .insert({
       name, brevo_template_id: templateId, timezone,
       window_start_hour: windowStartHour, window_end_hour: windowEndHour,
+      ...(startDate ? { start_date: startDate } : {}),
     });
   if (error) throw new Error("Could not create campaign");
   revalidatePath("/outreach");

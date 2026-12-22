@@ -30,6 +30,7 @@ type Campaign = {
   last_batch_at: string | null;
   window_start_hour: number;
   window_end_hour: number;
+  start_date?: string | null;
   timezone: string;
 };
 
@@ -80,6 +81,17 @@ function formatHour12(hour24: number) {
   return `${hour12}:00 ${period}`;
 }
 
+function localDateStr(timezone: string, at: Date) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(at);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
 function nextBatchDisplay(campaign: Campaign, progress: { sent: number; total: number } | undefined) {
   const sent = progress?.sent ?? 0;
   const total = progress?.total ?? 0;
@@ -87,6 +99,10 @@ function nextBatchDisplay(campaign: Campaign, progress: { sent: number; total: n
   if (campaign.status !== "active") return "Paused";
 
   const now = new Date();
+  const todayLocal = localDateStr(campaign.timezone, now);
+  if (campaign.start_date && todayLocal < campaign.start_date) {
+    return `Starts ${campaign.start_date} · ${formatHour12(campaign.window_start_hour)} ${tzAbbrev(campaign.timezone, now)}`;
+  }
   const hour24 = localHour24(campaign.timezone, now);
   const insideWindow = hour24 >= campaign.window_start_hour && hour24 < campaign.window_end_hour;
 
@@ -255,6 +271,10 @@ export default function CampaignPanel({
         <label>
           Send window end (local hour, 1-24)
           <input name="windowEndHour" type="number" min={1} max={24} required defaultValue={12} />
+        </label>
+        <label>
+          Start date (optional)
+          <input name="startDate" type="date" />
         </label>
         <button type="submit" className="primary">Create campaign</button>
       </form>
