@@ -41,15 +41,33 @@ function resolveColumn(headers: string[], aliases: string[]) {
 }
 
 function windowDisplay(campaign: Campaign) {
-  const pad = (h: number) => String(h % 24).padStart(2, "0");
-  return `${pad(campaign.window_start_hour)}:00–${pad(campaign.window_end_hour)}:00`;
+  const endHour = campaign.window_end_hour % 24;
+  return `${formatHour12(campaign.window_start_hour)} – ${formatHour12(endHour)} ${tzAbbrev(campaign.timezone, new Date())}`;
 }
 
 function tzAbbrev(timezone: string, at: Date) {
+  if (timezone === "Asia/Kolkata") return "IST";
   const part = new Intl.DateTimeFormat("en-US", { timeZone: timezone, timeZoneName: "short" })
     .formatToParts(at)
     .find((p) => p.type === "timeZoneName");
   return part?.value ?? timezone.split("/").pop() ?? timezone;
+}
+
+const lastBatchFmt = new Intl.DateTimeFormat("en-IN", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Asia/Kolkata",
+});
+
+function estimateRemainingLabel(campaign: Campaign, sent: number, total: number) {
+  const remaining = Math.max(0, total - sent);
+  if (total > 0 && remaining === 0) return "All sent";
+  if (remaining === 0) return "No leads yet";
+  const hoursPerDay = Math.max(1, campaign.window_end_hour - campaign.window_start_hour);
+  const batchesPerDay = Math.max(1, Math.floor((hoursPerDay * 60) / Math.max(1, campaign.interval_minutes)));
+  const perDay = batchesPerDay * Math.max(1, campaign.batch_size);
+  const days = Math.ceil(remaining / perDay);
+  return `${remaining} pending · ${days === 1 ? "1 day" : `~${days} days`}`;
 }
 
 function localHour24(timezone: string, at: Date) {
@@ -260,41 +278,55 @@ export default function CampaignPanel({
               </tr>
             </thead>
             <tbody>
-              {campaigns.map((campaign) => (
-                <tr key={campaign.id}>
-                  <td>{campaign.name}</td>
-                  <td><span className={`tag ${campaign.status === "active" ? "completed" : "pending"}`}>{campaign.status}</span></td>
-                  <td>{templateLabel(campaign.brevo_template_id)}</td>
-                  <td>{campaign.batch_size} / {campaign.interval_minutes}min</td>
-                  <td>{TIMEZONE_LABELS[campaign.timezone as (typeof CAMPAIGN_TIMEZONES)[number]] ?? campaign.timezone}</td>
-                  <td>{windowDisplay(campaign)}</td>
-                  <td>Sent: {progress[campaign.id]?.sent ?? 0} / {progress[campaign.id]?.total ?? 0}</td>
-                  <td>{campaign.last_batch_at ? new Date(campaign.last_batch_at).toLocaleString() : "Never"}</td>
-                  <td>{nextBatchDisplay(campaign, progress[campaign.id])}</td>
-                  <td>
-                    <button
-                      type="button"
-                      className="secondary"
-                      disabled={pending}
-                      onClick={() => startTransition(() => setCampaignStatus(campaign.id, campaign.status === "active" ? "paused" : "active"))}
-                    >
-                      {campaign.status === "active" ? "Pause" : "Start"}
-                    </button>
-                    {campaign.status === "active" && (
+              {campaigns.map((campaign) => {
+                const sent = progress[campaign.id]?.sent ?? 0;
+                const total = progress[campaign.id]?.total ?? 0;
+                const isCompleted = total > 0 && sent >= total;
+                return (
+                  <tr key={campaign.id}>
+                    <td>{campaign.name}</td>
+                    <td>
+                      <span className={`tag ${isCompleted || campaign.status === "active" ? "completed" : "pending"}`}>
+                        {isCompleted ? "Completed" : campaign.status}
+                      </span>
+                    </td>
+                    <td>{templateLabel(campaign.brevo_template_id)}</td>
+                    <td>{campaign.batch_size} / {campaign.interval_minutes}min</td>
+                    <td>{TIMEZONE_LABELS[campaign.timezone as (typeof CAMPAIGN_TIMEZONES)[number]] ?? campaign.timezone}</td>
+                    <td>{windowDisplay(campaign)}</td>
+                    <td>
+                      <div>Sent: {sent} / {total}</div>
+                      <div style={{ fontSize: "0.75rem", opacity: 0.72 }}>
+                        {estimateRemainingLabel(campaign, sent, total)}
+                      </div>
+                    </td>
+                    <td>{campaign.last_batch_at ? `${lastBatchFmt.format(new Date(campaign.last_batch_at))} IST` : "Never"}</td>
+                    <td>{nextBatchDisplay(campaign, progress[campaign.id])}</td>
+                    <td>
                       <button
                         type="button"
                         className="secondary"
                         disabled={pending}
-                        style={{ marginLeft: "0.4rem" }}
-                        onClick={() => runTestNow(campaign.id)}
-                        title="Send this campaign's next pending batch immediately, ignoring the send window/interval"
+                        onClick={() => startTransition(() => setCampaignStatus(campaign.id, campaign.status === "active" ? "paused" : "active"))}
                       >
-                        Send Test Now
+                        {campaign.status === "active" ? "Pause" : "Start"}
                       </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
+                      {campaign.status === "active" && !isCompleted && (
+                        <button
+                          type="button"
+                          className="secondary"
+                          disabled={pending}
+                          style={{ marginLeft: "0.4rem" }}
+                          onClick={() => runTestNow(campaign.id)}
+                          title="Send this campaign's next pending batch immediately, ignoring the send window/interval"
+                        >
+                          Send Test Now
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
