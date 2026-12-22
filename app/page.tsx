@@ -41,8 +41,8 @@ function boardCell(status: string | null) {
   // so this just reflects generation status rather than linking out to a Miro board.
   return <span className={`tag ${status || "pending"}`}>{boardStatusLabels[status || "pending"] || "—"}</span>;
 }
-function coachCell(coachUrl: string | null | undefined) {
-  if (!coachUrl) return <span className="unavailable">Unavailable</span>;
+function coachCell(coachUrl: string | null | undefined, boardStatus?: string | null) {
+  if (!coachUrl || boardStatus === "failed") return <span className="unavailable">Unavailable</span>;
   return (
     <a className="quiet-link board-link" href={coachUrl} target="_blank" rel="noreferrer">
       <ExternalLink size={14} /> Dashboard
@@ -319,7 +319,7 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
                   <td data-label="Last activity">{timestamp(s.updated_at)}</td>
                   <td data-label="Status">{sessionStatus(s.status)}</td>
                   <td data-label="Board">{boardCell(s.board_status)}</td>
-                  <td data-label="User dashboard">{coachCell(s.coach_url)}</td>
+                  <td data-label="User dashboard">{coachCell(s.coach_url, s.board_status)}</td>
                 </tr>
               ))}</tbody>
             </table>
@@ -347,7 +347,7 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
                   <td data-label="Board">{person.public_board_count > 1 || (person.public_board_count === 1 && person.latest_board_status !== "public")
                     ? <Link className="quiet-link" href={historyUrl}>{person.public_board_count} {person.public_board_count === 1 ? "board" : "boards"}</Link>
                     : boardCell(person.latest_board_status)}</td>
-                  <td data-label="User dashboard">{coachCell(person.latest_coach_url)}</td>
+                  <td data-label="User dashboard">{coachCell(person.latest_coach_url, person.public_board_count > 0 ? "public" : person.latest_board_status)}</td>
                 </tr>
               );
             })}</tbody>
