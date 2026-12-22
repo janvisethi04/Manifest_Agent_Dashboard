@@ -858,7 +858,8 @@ dd {
   & input::file-selector-button { cursor: pointer; background: #f1eaf3; color: #5b3f2e; border: 0; border-radius: 6px; padding: 0.5rem 0.7rem; margin-right: 0.65rem; }
   & .panel-head { display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; }
   & .panel-head > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.65rem; }
-  & .panel-head .filters { grid-template-columns: repeat(4,minmax(0,1fr)) auto auto; }
+  & .panel-head .filters { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  & .panel-head .filter-actions { display: flex; align-items: center; gap: 0.6rem; }
   & .panel-head :is(.quiet-link,.primary) { display: grid; place-items: center; min-height: 44px; padding-inline: 1rem; }
   & .modal-sub { margin: 0.85rem 0; color: var(--ink); line-height: 1.55; overflow-wrap: anywhere; }
   & .table-scroll { max-width: 100%; overflow-x: auto; scrollbar-width: thin; scrollbar-color: #b9a6bd var(--field); }

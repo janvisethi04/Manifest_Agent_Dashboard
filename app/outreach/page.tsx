@@ -77,6 +77,8 @@ export default async function OutreachPage({
   const batchTime = typeof query.time === "string" ? query.time : "";
   const stage = typeof query.stage === "string" ? query.stage : "";
   const campaignFilter = typeof query.campaign === "string" ? query.campaign : "";
+  const searchQ = typeof query.q === "string" ? query.q.trim() : "";
+  const safeSearch = searchQ.replace(/[,()*%]/g, " ").trim();
   const page = Math.max(1, Number.parseInt(typeof query.page === "string" ? query.page : "1", 10) || 1);
   const from = (page - 1) * PAGE_SIZE;
   const to = from + PAGE_SIZE - 1;
@@ -101,6 +103,7 @@ export default async function OutreachPage({
   if (batchDate) leadsQuery = leadsQuery.eq("batch_date", batchDate);
   if (batchDay) leadsQuery = leadsQuery.eq("batch_day", batchDay);
   if (batchTime) leadsQuery = leadsQuery.eq("batch_time_us", batchTime);
+  if (safeSearch) leadsQuery = leadsQuery.or(`email.ilike.%${safeSearch}%,name.ilike.%${safeSearch}%`);
   if (stage === "sent") leadsQuery = leadsQuery.eq("queue_status", "sent");
   else if (stage === "delivered") leadsQuery = leadsQuery.not("delivered_at", "is", null);
   else if (stage === "opened") leadsQuery = leadsQuery.not("opened_at", "is", null);
@@ -138,6 +141,7 @@ export default async function OutreachPage({
     if (batchDate) q = q.eq("batch_date", batchDate);
     if (batchDay) q = q.eq("batch_day", batchDay);
     if (batchTime) q = q.eq("batch_time_us", batchTime);
+    if (safeSearch) q = q.or(`email.ilike.%${safeSearch}%,name.ilike.%${safeSearch}%`);
     return q;
   }
   function filteredCount<T>(extra: (q: ReturnType<typeof baseFilteredQuery>) => T): T {
@@ -173,6 +177,7 @@ export default async function OutreachPage({
   ];
   const kpiHref = (kpiStage: string) => {
     const params = new URLSearchParams();
+    if (searchQ) params.set("q", searchQ);
     if (campaignFilter) params.set("campaign", campaignFilter);
     if (batchDate) params.set("date", batchDate);
     if (batchDay) params.set("day", batchDay);
@@ -223,11 +228,15 @@ export default async function OutreachPage({
               </p>
             </div>
             <form
-              key={`${campaignFilter}|${batchDate}|${batchDay}|${batchTime}|${stage}`}
+              key={`${searchQ}|${campaignFilter}|${batchDate}|${batchDay}|${batchTime}|${stage}`}
               className="filters"
               method="get"
               action="/outreach#results"
             >
+              <label>
+                Search
+                <input type="search" name="q" placeholder="Search email or name" defaultValue={searchQ} />
+              </label>
               <label>
                 Country / Campaign
                 <select name="campaign" defaultValue={campaignFilter}>
@@ -273,10 +282,12 @@ export default async function OutreachPage({
                   <option value="unsubscribed">Unsubscribed</option>
                 </select>
               </label>
-              <button type="submit" className="primary">Filter</button>
-              {(campaignFilter || batchDate || batchDay || batchTime || stage) && (
-                <Link className="quiet-link" href="/outreach#results">Clear</Link>
-              )}
+              <div className="filter-actions">
+                <button type="submit" className="primary">Filter</button>
+                {(searchQ || campaignFilter || batchDate || batchDay || batchTime || stage) && (
+                  <Link className="quiet-link" href="/outreach#results">Clear</Link>
+                )}
+              </div>
             </form>
           </div>
           <OutreachTable rows={rows} />
@@ -284,6 +295,7 @@ export default async function OutreachPage({
             const totalPages = Math.max(1, Math.ceil((totalLeads ?? 0) / PAGE_SIZE));
             const linkFor = (p: number) => {
               const params = new URLSearchParams();
+              if (searchQ) params.set("q", searchQ);
               if (campaignFilter) params.set("campaign", campaignFilter);
               if (batchDate) params.set("date", batchDate);
               if (batchDay) params.set("day", batchDay);
