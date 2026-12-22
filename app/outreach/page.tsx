@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import DashboardShell from "../dashboard-shell";
 import { currentAdmin, database } from "../../lib/server";
 import CampaignPanel from "./campaign-panel";
+import OutreachFilters from "./outreach-filters";
 import OutreachTable, { type OutreachLead } from "./outreach-table";
 
 export const dynamic = "force-dynamic";
@@ -227,68 +228,16 @@ export default async function OutreachPage({
                   : "0 leads"}
               </p>
             </div>
-            <form
-              key={`${searchQ}|${campaignFilter}|${batchDate}|${batchDay}|${batchTime}|${stage}`}
-              className="filters"
-              method="get"
-              action="/outreach#results"
-            >
-              <label>
-                Search
-                <input type="search" name="q" placeholder="Search email or name" defaultValue={searchQ} />
-              </label>
-              <label>
-                Country / Campaign
-                <select name="campaign" defaultValue={campaignFilter}>
-                  <option value="">Any</option>
-                  {(campaigns ?? []).map((c) => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Date
-                <input type="date" name="date" defaultValue={batchDate} />
-              </label>
-              <label>
-                Day
-                <select name="day" defaultValue={batchDay}>
-                  <option value="">Any</option>
-                  {["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map((d) => (
-                    <option key={d} value={d}>{d}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Send time slot
-                <select name="time" defaultValue={batchTime}>
-                  <option value="">Any</option>
-                  {timeOptions.map((t) => (
-                    <option key={t} value={t}>{t}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Funnel stage
-                <select name="stage" defaultValue={stage}>
-                  <option value="">Any</option>
-                  <option value="sent">Sent</option>
-                  <option value="delivered">Delivered</option>
-                  <option value="opened">Opened</option>
-                  <option value="clicked">Clicked</option>
-                  <option value="visited">Page visited</option>
-                  <option value="submitted">Email submitted</option>
-                  <option value="bounced">Bounced</option>
-                  <option value="unsubscribed">Unsubscribed</option>
-                </select>
-              </label>
-              <div className="filter-actions">
-                <button type="submit" className="primary">Filter</button>
-                {(searchQ || campaignFilter || batchDate || batchDay || batchTime || stage) && (
-                  <Link className="quiet-link" href="/outreach#results">Clear</Link>
-                )}
-              </div>
-            </form>
+            <OutreachFilters
+              searchQ={searchQ}
+              campaignFilter={campaignFilter}
+              batchDate={batchDate}
+              batchDay={batchDay}
+              batchTime={batchTime}
+              stage={stage}
+              campaigns={(campaigns ?? []).map((c) => ({ id: c.id as string, name: c.name as string }))}
+              timeOptions={timeOptions}
+            />
           </div>
           <OutreachTable rows={rows} />
           {(() => {
