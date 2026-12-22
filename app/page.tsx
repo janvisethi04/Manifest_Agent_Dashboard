@@ -195,18 +195,29 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
   let completedQuery = db.from("agent_sessions").select("id", { head: true, count: "exact" })
     .eq("agent", agent).eq("status", "completed");
   if (excluded.length) completedQuery = completedQuery.not("participant_id", "in", "(" + excluded.join(",") + ")");
-  const [completed, history] = await Promise.all([
+  const latestIds = view === "users" && !selected
+    ? participants.map((p) => p.latest_session_id).filter((id): id is string => Boolean(id))
+    : [];
+  const [completed, history, latestTimes] = await Promise.all([
     completedQuery,
     selected ? db.from("agent_sessions")
-      .select("id,status,updated_at,board_status,coach_url")
+      .select("id,status,entered_at,created_at,updated_at,board_status,coach_url")
       .eq("agent", agent).eq("participant_id", selected.participant_id)
       .order("updated_at", { ascending: false }) : Promise.resolve({ data: [], error: null }),
+    latestIds.length
+      ? db.from("agent_sessions").select("id,entered_at,created_at").in("id", latestIds)
+      : Promise.resolve({ data: [] as Array<{ id: string; entered_at: string | null; created_at: string }> }),
   ]);
+  const sessionTimeById = new Map(
+    (latestTimes.data ?? []).map((row) => [row.id, row.entered_at || row.created_at]),
+  );
   const userSessions = history.data;
   const boardCount = directory.reduce((sum, person) => sum + Number(person.public_board_count), 0);
   const activity: Array<{
     id: string;
     person: { user_name: string | null; email: string };
+    entered_at: string | null;
+    created_at: string;
     updated_at: string;
     status: string;
     board_status: string | null;
@@ -220,7 +231,7 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
     count = 0;
     for (let offset = broadSearch ? 0 : start; ; offset += batch) {
       let request = db.from("agent_sessions")
-        .select("id,participant_id,status,updated_at,board_status,coach_url", { count: "exact" })
+        .select("id,participant_id,status,entered_at,created_at,updated_at,board_status,coach_url", { count: "exact" })
         .eq("agent", agent)
         .order("updated_at", { ascending: false }).order("id");
       if (view === "boards") request = request.eq("board_status", "public");
@@ -316,7 +327,7 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
                     <span>Open session ›</span>
                   </Link></td>
                   {!showHistory && <td data-label="Name">{s.person.user_name || "—"}</td>}
-                  <td data-label="Last activity">{timestamp(s.updated_at)}</td>
+                  <td data-label="Last activity">{timestamp(s.entered_at || s.created_at || s.updated_at)}</td>
                   <td data-label="Status">{sessionStatus(s.status)}</td>
                   <td data-label="Board">{boardCell(s.board_status)}</td>
                   <td data-label="User dashboard">{coachCell(s.coach_url, s.board_status)}</td>
@@ -338,7 +349,7 @@ async function AgentContent({ agent, query }: { agent: Agent; query: Query }) {
                   </Link></td>
                   <td data-label="Name">{person.user_name || "—"}</td>
                   <td data-label="Sessions"><Link className="count-link" aria-label={"Open sessions for " + (person.email || person.user_name || "participant")} href={destination}>{person.session_count}<ChevronRight size={14} /></Link></td>
-                  <td data-label="Last activity">{timestamp(person.updated_at)}</td>
+                  <td data-label="Last activity">{timestamp((person.latest_session_id && sessionTimeById.get(person.latest_session_id)) || person.updated_at)}</td>
                   <td data-label="Status">{tag(participantStatus(person.latest_status, person.has_messages), participantStatuses)}</td>
                   <td data-label="Form & voice"><div className="progress-pair">
                     <span>Form · {formBadge(person.latest_questionnaire_progress as Record<string, string> | null)}</span>
